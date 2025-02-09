@@ -3,8 +3,8 @@
 	(generator "pcbnew")
 	(generator_version "8.0")
 	(layer "F.Cu")
-	(property "Reference" "REF**"
-		(at 15.75 10 0)
+	(property "Reference" "LiPo Battery"
+		(at 0 0 0)
 		(unlocked yes)
 		(layer "F.SilkS")
 		(uuid "81467dc0-6df1-4286-8eb6-5414164e4181")
@@ -107,19 +107,6 @@
 		(layer "F.SilkS")
 		(uuid "de88180a-d645-47ad-90bc-8c6224994086")
 	)
-	(fp_text user "LiPo Battery"
-		(at -4.5 0.5 0)
-		(unlocked yes)
-		(layer "F.SilkS")
-		(uuid "b9887ff8-367b-4f0b-af90-9a70e840e678")
-		(effects
-			(font
-				(size 1 1)
-				(thickness 0.1)
-			)
-			(justify left bottom)
-		)
-	)
 	(fp_text user "${REFERENCE}"
 		(at 0 2.5 0)
 		(unlocked yes)
@@ -129,34 +116,6 @@
 			(font
 				(size 1 1)
 				(thickness 0.15)
-			)
-		)
-	)
-	(zone
-		(net 0)
-		(net_name "")
-		(layer "F.SilkS")
-		(uuid "105ba95b-7dfb-4671-a8e4-1532503d5e43")
-		(hatch edge 0.5)
-		(connect_pads
-			(clearance 0)
-		)
-		(min_thickness 0.25)
-		(filled_areas_thickness no)
-		(keepout
-			(tracks allowed)
-			(vias allowed)
-			(pads not_allowed)
-			(copperpour allowed)
-			(footprints not_allowed)
-		)
-		(fill
-			(thermal_gap 0.5)
-			(thermal_bridge_width 0.5)
-		)
-		(polygon
-			(pts
-				(xy -18 -8.5) (xy 18 -8.5) (xy 18 8.5) (xy -18 8.5)
 			)
 		)
 	)
