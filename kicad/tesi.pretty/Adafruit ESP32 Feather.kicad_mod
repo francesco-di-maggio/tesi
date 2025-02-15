@@ -8,6 +8,7 @@
 	(property "Reference" "A2"
 		(at 1.27 -3.81 180)
 		(layer "F.SilkS")
+		(hide yes)
 		(uuid "d71bc9bc-a699-4988-b53c-9be5c0618484")
 		(effects
 			(font
@@ -619,6 +620,19 @@
 		(unlocked yes)
 		(layer "F.SilkS")
 		(uuid "9a3bb259-5b6e-47d8-aac4-f1fc93307ca3")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.1)
+			)
+			(justify left bottom)
+		)
+	)
+	(fp_text user "USB"
+		(at 8.6 -3.7 0)
+		(unlocked yes)
+		(layer "F.SilkS")
+		(uuid "9f0e7a19-d8f6-43fe-9d10-ff220bf2f3e7")
 		(effects
 			(font
 				(size 1 1)

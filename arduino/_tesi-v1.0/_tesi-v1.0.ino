@@ -30,15 +30,15 @@
 // -------------------------------------------------------------------------
 
 // WiFi credentials
-const char* ssid = "REDACTED";      // Network SSID
-const char* pass = "REDACTED";          // Network password
+// const char* ssid = "REDACTED";      // Network SSID
+// const char* pass = "REDACTED";          // Network password
 
-// const char* ssid = "REDACTED";            // Network SSID
-// const char* pass = "esp-tei25";          // Network password
+const char* ssid = "REDACTED";            // Network SSID
+const char* pass = "esp-tei25";          // Network password
 
 WiFiUDP Udp;                             // UDP instance for OSC communication
 
-const IPAddress outIp(192, 168, 2, 135); // Remote IP of your computer
+// const IPAddress outIp(192, 168, 2, 135); // Remote IP of your computer
 // const IPAddress outIp(145, 116, 45, 125); // Remote IP of your computer
 
 const unsigned int outPort = 8000;       // Remote port to receive OSC
