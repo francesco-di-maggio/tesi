@@ -1,0 +1,33 @@
+name: v3 tests
+
+on:
+  push:
+    paths: ["v3/**", ".github/workflows/v3.yml"]
+  pull_request:
+    paths: ["v3/**", ".github/workflows/v3.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware-host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -C v3/firmware test
+
+  ide:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v3/ide
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: v3/ide/package-lock.json
+      - run: npm ci
+      - run: npm test

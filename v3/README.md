@@ -9,9 +9,12 @@ Feather workflow in the repository root.
 |---|---|
 | [`firmware/core/`](firmware/core) | Portable C++ with no board dependencies: peer behavior, synth, OSC packet validation, debouncing. Also an Arduino library (`TesiCore`). |
 | [`firmware/boards/`](firmware/boards) | One folder per board: the Arduino sketch and the code tied to that hardware (Wi-Fi, audio, LEDs, OSC service). A new board gets its own folder and reuses `core/`. |
-| [`protocol/`](protocol/README.md) | The OSC/UDP contract between nodes and clients. |
+| [`protocol/`](protocol/README.md) | The wire contracts between nodes and clients, one document per binding, with conformance vectors. |
 | [`ide/`](ide/README.md) | Local web app that discovers, monitors and controls nodes. |
 | [`examples/`](examples/README.md) | Max and Pd patches as example OSC clients. |
+
+How the parts fit, the dependency rules and the intended direction are in
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Common tasks
 

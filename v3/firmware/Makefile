@@ -10,9 +10,10 @@ NODE_SRC := $(BOARD)/tesi-node/src
 BOARD_TEST := $(BOARD)/test
 CPPFLAGS := -I $(CORE)/src
 
-CORE_TESTS := behavior debounce osc_packet synth
+CORE_TESTS := behavior debounce osc_packet osc_vectors synth
 BOARD_TESTS := led audio network
 TESTS := $(CORE_TESTS) $(BOARD_TESTS)
+VECTORS := ../protocol/vectors/osc-udp.tsv
 
 .PHONY: test clean
 
@@ -21,6 +22,9 @@ test: $(addprefix run-,$(TESTS))
 # Not .PHONY: make skips pattern rules for phony targets. No file named run-* exists, so these always run.
 run-%: $(OUT)/%
 	./$<
+
+run-osc_vectors: $(OUT)/osc_vectors $(VECTORS)
+	./$(OUT)/osc_vectors $(VECTORS)
 
 $(OUT)/behavior: $(CORE)/test/behavior_test.cpp $(CORE_SRC)/behavior.cpp
 	@mkdir -p $(OUT)
@@ -31,6 +35,10 @@ $(OUT)/debounce: $(CORE)/test/debounce_test.cpp
 	$(CXX) -std=c++11 $(CPPFLAGS) $^ -o $@
 
 $(OUT)/osc_packet: $(CORE)/test/osc_packet_test.cpp $(CORE_SRC)/osc_packet.cpp
+	@mkdir -p $(OUT)
+	$(CXX) -std=c++11 $(CPPFLAGS) $^ -o $@
+
+$(OUT)/osc_vectors: $(CORE)/test/osc_vectors_test.cpp $(CORE_SRC)/osc_packet.cpp
 	@mkdir -p $(OUT)
 	$(CXX) -std=c++11 $(CPPFLAGS) $^ -o $@
 

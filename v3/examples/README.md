@@ -1,6 +1,6 @@
 # TESI v3 examples
 
-Max and Pd patches that talk to nodes using the [TESI v3 protocol](../protocol/README.md).
+Max and Pd patches that talk to nodes using the [OSC/UDP binding](../protocol/osc-udp.md).
 They are examples of an OSC client, not the way to monitor or control nodes: the
 [IDE](../ide/README.md) does that without Max or Pd.
 
