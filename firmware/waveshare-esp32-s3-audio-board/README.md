@@ -179,5 +179,6 @@ c++ -std=c++11 tests/audio-board/behavior_test.cpp firmware/waveshare-esp32-s3-a
 c++ -std=c++11 tests/audio-board/osc_packet_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/osc_packet.cpp -o /tmp/tesi-osc-test && /tmp/tesi-osc-test
 c++ -std=c++11 tests/audio-board/synth_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-synth-test && /tmp/tesi-synth-test
 c++ -std=c++11 -I tests/audio-board/stubs tests/audio-board/led_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/led.cpp -o /tmp/tesi-led-test && /tmp/tesi-led-test
+c++ -std=c++11 tests/audio-board/debounce_test.cpp -o /tmp/tesi-debounce-test && /tmp/tesi-debounce-test
 c++ -std=c++17 -I tests/audio-board/audio-stubs tests/audio-board/audio_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/audio.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-audio-test && /tmp/tesi-audio-test
 ```

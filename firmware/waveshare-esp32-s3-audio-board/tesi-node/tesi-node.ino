@@ -3,6 +3,7 @@
 
 #include "src/audio.h"
 #include "src/behavior.h"
+#include "src/debounce.h"
 #include "src/led.h"
 #include "src/network.h"
 #include "src/osc_service.h"
@@ -21,12 +22,9 @@ bool muted = false;
 float localPitch = 440.0f;
 float soundTimbre = 0.0f;
 float soundLevel = 1.0f;
-unsigned long lastPress = 0;
-bool hasPressed = false;
-unsigned long lastMutePress = 0;
-bool hasMutePress = false;
-unsigned long lastModePress = 0;
-bool hasModePress = false;
+Debounce key1Debounce(debounceMs);
+Debounce key2Debounce(debounceMs);
+Debounce key3Debounce(debounceMs);
 
 void play(float frequencyHz, bool remote) {
     if (!audioTrigger(frequencyHz, remote)) Serial.println("Audio unavailable or command queue full; event dropped");
@@ -126,37 +124,22 @@ void loop() {
             play(frequencyHz, true);
         }
     }
-    if (AudioBoard.keyPressed(1)) {
-        unsigned long now = millis();
-        if (!hasPressed || now - lastPress >= debounceMs) {
-            hasPressed = true;
-            lastPress = now;
-            oscServiceButtonPressed(1);
-            Serial.println("Local event");
-            play(localPitch, false);
-            networkSendPeerEvent();
+    if (AudioBoard.keyPressed(1) && key1Debounce.accept(millis())) {
+        oscServiceButtonPressed(1);
+        Serial.println("Local event");
+        play(localPitch, false);
+        networkSendPeerEvent();
+    }
+    if (AudioBoard.keyPressed(2) && key2Debounce.accept(millis())) {
+        oscServiceButtonPressed(2);
+        if (!setMuted(!muted)) {
+            Serial.println("Audio unavailable or command queue full; mute unchanged");
         }
     }
-    if (AudioBoard.keyPressed(2)) {
-        unsigned long now = millis();
-        if (!hasMutePress || now - lastMutePress >= debounceMs) {
-            hasMutePress = true;
-            lastMutePress = now;
-            oscServiceButtonPressed(2);
-            if (!setMuted(!muted)) {
-                Serial.println("Audio unavailable or command queue full; mute unchanged");
-            }
-        }
-    }
-    if (AudioBoard.keyPressed(3)) {
-        unsigned long now = millis();
-        if (!hasModePress || now - lastModePress >= debounceMs) {
-            hasModePress = true;
-            lastModePress = now;
-            oscServiceButtonPressed(3);
-            behavior.nextMode();
-            showMode();
-        }
+    if (AudioBoard.keyPressed(3) && key3Debounce.accept(millis())) {
+        oscServiceButtonPressed(3);
+        behavior.nextMode();
+        showMode();
     }
     delay(5);
 }
