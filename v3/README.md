@@ -5,6 +5,8 @@ runs on each node: Key1 plays a short local sound and sends an event to other
 nodes on the local network; Key2 toggles local mute. Key3 changes how this node
 responds to other nodes. Nodes work locally without Wi-Fi.
 
+See the [V3 plan](PLAN.md) for proposed OSC, monitoring, web and battery work.
+
 ## Relationships
 
 Each node has its own mode, shown by dim white LEDs on the back of the board
