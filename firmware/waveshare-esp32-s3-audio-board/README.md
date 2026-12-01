@@ -36,7 +36,9 @@ node and are not saved across restarts.
 The firmware starts silent and uses a low fixed digital level and codec volume.
 Actual loudness depends on the speaker and enclosure. Keep speakers away from
 ears and test gradually. A startup burst has been heard on both test boards;
-its cause remains unconfirmed.
+its cause remains unconfirmed. Separate [AudioBoard isolation tests](https://github.com/francesco-di-maggio/void/blob/6088df4/audioboard/DEVELOPMENT.md#startup-pop-noise---ns4150b-ctrl-pin-transient)
+observed an amplifier-enable transient without codec initialization. It is
+not yet established whether that transient explains the burst in this demo.
 
 ## Build and Install
 

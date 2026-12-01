@@ -168,6 +168,11 @@ the current node rather than a separate all-in-one diagnostic firmware:
    Consider acoustic feedback, speaker/mic isolation and safe output limits.
    Microphone capture and streaming should be explicit and off by default;
    make recording state visible and handle stored audio as sensitive data.
+   The separate [mic test](https://github.com/francesco-di-maggio/void/blob/6088df4/audioboard/DEVELOPMENT.md#es7210-mic-input---working-real-mclk-required)
+   used 16 kHz input only. An earlier ESPdLib real-MCLK experiment was
+   abandoned after sensitivity to concurrent I2C and serial activity; that
+   does not establish how this C++ firmware will behave. Validate the shared
+   clock and simultaneous input/output on hardware before integrating capture.
 4. Test parameter changes, monitoring and recording under network load without
    blocking the audio task or interrupting autonomous node behavior.
 
