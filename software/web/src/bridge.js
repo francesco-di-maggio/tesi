@@ -122,6 +122,12 @@ export class Bridge extends EventEmitter {
     if (!this.socket) return;
     const generation = this.generation;
     const port = this.socket.address().port;
+    for (const node of this.nodes.values()) {
+      if (!node.notSeen && Date.now() - node.lastSeen >= OFFLINE_MS) {
+        node.notSeen = true;
+        this.log(`Node not seen: ${node.mac}`);
+      }
+    }
     this.send("/tesi/v3/discover", [int(port)], this.network.broadcast).catch((error) => {
       if (generation === this.generation) {
         this.error = `Discovery failed: ${error.message}`;
@@ -230,22 +236,24 @@ export class Bridge extends EventEmitter {
       const isNew = !node;
       const restarted = node && values[7] < node.uptime;
       const returned = node && (Date.now() - node.lastSeen >= OFFLINE_MS || node.ip !== remote.address);
+      const seenAgain = node && node.notSeen;
       if (!node) {
         node = { mac, queue: Promise.resolve(), queued: 0, lastCommand: 0,
-          subscriptionAttempt: 0, eventsStatus: "pending", rtt: null, rttState: "pending", sound: null };
+          subscriptionAttempt: 0, eventsStatus: "pending", rtt: null, rttState: "pending", sound: null,
+          notSeen: false };
         this.nodes.set(mac, node);
       }
       [node.ip, node.firmware, node.protocol, node.rssi, node.mode, node.muted, node.uptime] = values.slice(1);
       node.lastSeen = Date.now();
-      if (isNew) {
-        this.log(`Node discovered: ${mac}`);
-      }
+      node.notSeen = false;
       if (isNew || restarted || returned) {
         node.sound = null;
         node.eventsStatus = "pending";
         this.subscribe(node);
         this.command(mac, "sound-get").catch((error) => this.log(`Sound state unavailable for ${mac}: ${error.message}`));
       }
+      if (isNew) this.log(`Node discovered: ${mac}`);
+      else if (seenAgain) this.log(`Node seen again: ${mac}`);
       this.update();
       return;
     }

@@ -77,4 +77,16 @@ test("discovers, subscribes, reads sound, measures RTT and correlates commands",
   await waitFor(() => bridge.snapshot().nodes[0].sound !== null);
   dropSound = true;
   await assert.rejects(bridge.command(mac, "sound-get"), /No complete reply/);
+
+  dropSound = false;
+  bridge.nodes.get(mac).lastSeen = Date.now() - 10001;
+  bridge.tick();
+  bridge.tick();
+  assert.equal(bridge.snapshot().events.filter((event) => event.message === `Node not seen: ${mac}`).length, 1);
+  await waitFor(() => bridge.snapshot().events.some((event) => event.message === `Node seen again: ${mac}`));
+  assert.equal(bridge.snapshot().nodes[0].online, true);
+  bridge.nodes.get(mac).lastSeen = Date.now() - 10001;
+  bridge.tick();
+  await waitFor(() => bridge.snapshot().events.filter((event) => event.message === `Node seen again: ${mac}`).length === 2);
+  assert.equal(bridge.snapshot().events.filter((event) => event.message === `Node not seen: ${mac}`).length, 2);
 });

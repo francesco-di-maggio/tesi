@@ -31,7 +31,8 @@ labels are stored in this browser, not on the boards; Reset layout clears
 saved positions.
 
 Discovery runs every three seconds. A node not seen for ten seconds is marked
-as not seen, not definitively offline. RSSI is the node-to-access-point
+as not seen, not definitively offline. Activity records when a node is no
+longer seen and when it returns. RSSI is the node-to-access-point
 measurement in dBm, not a distance estimate. RTT is a local request/reply
 measurement; a timeout may also be caused by packet loss or rate limits.
 Button-press subscriptions are renewed automatically; button releases are not
