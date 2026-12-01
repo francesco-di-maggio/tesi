@@ -5,6 +5,8 @@ let selected = null;
 let interfaceKey = "";
 let soundKey = "";
 let modeKey = "";
+const soundDirty = new Set();
+const soundNames = ["pitch", "timbre", "level"];
 const positions = new Map();
 const markers = new Map();
 let labels = {};
@@ -55,10 +57,23 @@ function choose(mac) {
   selected = mac;
   soundKey = "";
   modeKey = "";
-  for (const name of ["pitch", "timbre", "level"]) $(name).value = "";
+  soundDirty.clear();
+  for (const name of soundNames) {
+    $(name).value = "";
+    $(`${name}-slider`).value = $(`${name}-slider`).min;
+    $(`${name}-slider`).setAttribute("aria-valuetext", "Not read");
+  }
   $("label").value = typeof labels[mac] === "string" ? labels[mac] : "";
   result("Node selected. Choose a control.");
   render();
+}
+
+function syncSoundSlider(name) {
+  const input = $(name);
+  const slider = $(`${name}-slider`);
+  if (!input.value || !input.checkValidity()) return;
+  slider.value = input.value;
+  slider.setAttribute("aria-valuetext", `${slider.value}${name === "level" ? "%" : name === "pitch" ? " Hz" : ""}`);
 }
 
 function renderInterfaces() {
@@ -221,9 +236,14 @@ function renderControls() {
   }
   const key = JSON.stringify([node.mac, node.sound]);
   if (key !== soundKey) {
-    for (const name of ["pitch", "timbre", "level"]) {
-      if (document.activeElement !== $(name)) {
-        $(name).value = node.sound ? String(Math.round(node.sound[name] * 1000) / 1000) : "";
+    for (const name of soundNames) {
+      if (soundDirty.has(name)) continue;
+      const value = node.sound && node.sound[name] * (name === "level" ? 100 : 1);
+      $(name).value = node.sound ? String(Math.round(value * 1000) / 1000) : "";
+      if (node.sound) syncSoundSlider(name);
+      else {
+        $(`${name}-slider`).value = $(`${name}-slider`).min;
+        $(`${name}-slider`).setAttribute("aria-valuetext", "Not read");
       }
     }
     soundKey = key;
@@ -305,9 +325,22 @@ $("save-label").addEventListener("click", () => {
   render();
 });
 
+for (const name of soundNames) {
+  $(name).addEventListener("input", () => {
+    soundDirty.add(name);
+    syncSoundSlider(name);
+  });
+  $(`${name}-slider`).addEventListener("input", () => {
+    soundDirty.add(name);
+    $(name).value = $(`${name}-slider`).value;
+    syncSoundSlider(name);
+  });
+}
+
 document.querySelectorAll("[data-action]").forEach((button) => {
   button.addEventListener("click", async () => {
     const action = button.dataset.action;
+    const actionLabel = action === "level" ? "volume" : action;
     let value;
     if (action === "mode") value = Number($("mode").value);
     if (action === "mute") value = Number(button.dataset.value);
@@ -316,19 +349,24 @@ document.querySelectorAll("[data-action]").forEach((button) => {
       const color = $("color").value;
       value = [Number($("led-index").value), ...[1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16)), Number($("brightness").value)];
     }
-    if (["pitch", "timbre", "level"].includes(action)) {
+    let soundValue;
+    if (soundNames.includes(action)) {
       const input = $(action);
-      if (!input.value || !input.reportValidity()) return result(`Enter a valid ${action} value.`, true);
-      value = Number(input.value);
+      if (!input.value || !input.reportValidity()) return result(`Enter a valid ${actionLabel} value.`, true);
+      soundValue = Number(input.value);
+      value = action === "level" ? soundValue / 100 : soundValue;
     }
     const mac = selected;
     button.disabled = true;
-    result(`Sending ${action}…`);
+    result(`Sending ${actionLabel}…`);
     try {
       await post("/api/command", { mac, command: action, value });
-      if (selected === mac) result(`${action}: accepted by ${mac}.`);
+      if (selected === mac) {
+        if (soundNames.includes(action) && Number($(action).value) === soundValue) soundDirty.delete(action);
+        result(`${actionLabel}: accepted by ${mac}.`);
+      }
     } catch (error) {
-      if (selected === mac) result(`${action}: ${error.message}`, true);
+      if (selected === mac) result(`${actionLabel}: ${error.message}`, true);
     } finally {
       button.disabled = false;
     }

@@ -38,7 +38,7 @@
             <h2>Overview</h2>
             <span id="count" class="badge">0 nodes</span>
           </div>
-          <p class="explanation">Arrange nodes manually; positions do not represent location or peer links.</p>
+          <p class="explanation">Manual layout. Not physical location or peer topology.</p>
           <div id="space" class="space" aria-label="Manual node arrangement">
             <p id="space-empty" class="space-empty">Discovered nodes appear here.</p>
           </div>
@@ -96,7 +96,7 @@
           </section>
           <section class="control-group">
             <h3>LED</h3>
-            <p class="caption">Manual color overrides the mode indicator.</p>
+            <p class="caption">Manual color replaces the mode indicator.</p>
             <div class="led-fields">
               <label>Color <input id="color" type="color" value="#ff4f1a"></label>
               <label>Brightness <input id="brightness" type="number" min="0" max="32" step="1" value="8" required></label>
@@ -104,16 +104,38 @@
             </div>
             <div class="inline actions">
               <button type="button" data-action="led">Set color</button>
-              <button type="button" data-action="led-follow">Follow mode</button>
+              <button type="button" data-action="led-follow">Show mode</button>
             </div>
             <p class="caption">LED color and brightness cannot currently be read back.</p>
           </section>
           <section class="control-group">
             <h3>Sound</h3>
             <p class="caption">Start quietly. Physical loudness is not calibrated; a startup burst has been heard.</p>
-            <div class="sound-row"><label for="pitch">Pitch · Hz</label><input id="pitch" type="number" min="80" max="2000" step="1" placeholder="—"><button type="button" data-action="pitch">Set</button></div>
-            <div class="sound-row"><label for="timbre">Timbre · 0–1</label><input id="timbre" type="number" min="0" max="1" step="0.05" placeholder="—"><button type="button" data-action="timbre">Set</button></div>
-            <div class="sound-row"><label for="level">Level · 0–1</label><input id="level" type="number" min="0" max="1" step="0.05" placeholder="—"><button type="button" data-action="level">Set</button></div>
+            <div class="sound-control">
+              <label for="pitch">Pitch · Hz</label>
+              <div class="sound-row">
+                <input id="pitch-slider" type="range" min="80" max="2000" step="1" value="80" aria-label="Pitch slider, Hz" aria-valuetext="Not read">
+                <input id="pitch" type="number" min="80" max="2000" step="any" placeholder="—">
+                <button type="button" data-action="pitch">Set</button>
+              </div>
+            </div>
+            <div class="sound-control">
+              <label for="timbre">Timbre · 0–1</label>
+              <div class="sound-row">
+                <input id="timbre-slider" type="range" min="0" max="1" step="0.01" value="0" aria-label="Timbre slider" aria-valuetext="Not read">
+                <input id="timbre" type="number" min="0" max="1" step="any" placeholder="—">
+                <button type="button" data-action="timbre">Set</button>
+              </div>
+            </div>
+            <div class="sound-control">
+              <label for="level">Volume · %</label>
+              <div class="sound-row">
+                <input id="level-slider" type="range" min="0" max="100" step="1" value="0" aria-label="Volume slider, percent" aria-valuetext="Not read">
+                <input id="level" type="number" min="0" max="100" step="any" placeholder="—">
+                <button type="button" data-action="level">Set</button>
+              </div>
+            </div>
+            <p class="caption">Volume is relative to the digital maximum, not calibrated loudness.</p>
             <div class="inline actions">
               <button type="button" data-action="trigger" class="primary">Play local sound</button>
               <button type="button" data-action="sound-get">Read sound settings</button>

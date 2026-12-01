@@ -38,6 +38,10 @@ Button-press subscriptions are renewed automatically; button releases are not
 reported. Sound settings are read from the node, while LED color and brightness
 cannot currently be read back. Acknowledgements indicate acceptance, not
 confirmed sound output. Microphone, battery and recording are not implemented.
+Pitch, timbre and volume can be adjusted with sliders or number fields.
+Click Set to send a value. Volume is 0–100% of the firmware's digital maximum,
+not measured loudness or sound pressure. Show mode restores the LED mode
+indicator after setting a manual color.
 The workspace listens for OSC replies on UDP port 42104; it can run alongside
 the Max/Pd monitor (42102) and Max controls (42103).
 
