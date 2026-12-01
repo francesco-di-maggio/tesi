@@ -59,7 +59,7 @@ void sendStatus(const IPAddress &destination, uint16_t port, Behavior::Mode mode
     String mac = WiFi.macAddress();
     String ip = WiFi.localIP().toString();
     OSCMessage response("/tesi/v3/status");
-    response.add(mac.c_str()).add(ip.c_str()).add("v3-demo-osc3");
+    response.add(mac.c_str()).add(ip.c_str()).add("v3-demo-osc4");
     response.add(static_cast<int32_t>(2));
     response.add(static_cast<int32_t>(WiFi.RSSI()));
     response.add(static_cast<int32_t>(mode));
