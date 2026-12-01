@@ -1,5 +1,6 @@
 import http from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Bridge } from "./bridge.js";
 import { interfaces } from "./network.js";
@@ -7,14 +8,21 @@ import { interfaces } from "./network.js";
 const port = Number(process.env.PORT ?? 8765);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("PORT must be between 1024 and 65535");
 
-const publicDir = new URL("../public/", import.meta.url);
-const files = new Map(await Promise.all([
-  ["/", "index.html", "text/html; charset=utf-8"],
-  ["/app.js", "app.js", "text/javascript; charset=utf-8"],
-  ["/graph.js", "graph.js", "text/javascript; charset=utf-8"],
-  ["/series.js", "series.js", "text/javascript; charset=utf-8"],
-  ["/style.css", "style.css", "text/css; charset=utf-8"]
-].map(async ([route, file, type]) => [route, { body: await readFile(fileURLToPath(new URL(file, publicDir))), type }])));
+// Every HTML, JS, CSS and SVG file under public/ is served at its relative path. The route list is
+// fixed at startup, so only these exact files are reachable; contents are read per request.
+const publicRoot = fileURLToPath(new URL("../public/", import.meta.url));
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml"
+};
+const names = (await readdir(publicRoot, { recursive: true }))
+  .filter((name) => types[path.extname(name)] && !name.split(path.sep).some((part) => part.startsWith(".")));
+const files = new Map(names.map((name) => [
+  name === "index.html" ? "/" : `/${name.split(path.sep).join("/")}`,
+  { path: path.join(publicRoot, name), type: types[path.extname(name)] }
+]));
 
 const bridge = new Bridge();
 const clients = new Set();
@@ -24,11 +32,23 @@ function state() {
   return { ...bridge.snapshot(), interfaces: interfaces() };
 }
 
+const PUBLISH_INTERVAL_MS = 200;
+let publishTimer = null;
+
+// Coalesces bursts of updates into at most one state push per interval.
 function publish() {
-  const message = `data: ${JSON.stringify(state())}\n\n`;
-  for (const client of clients) client.write(message);
+  if (publishTimer) return;
+  publishTimer = setTimeout(() => {
+    publishTimer = null;
+    const message = `data: ${JSON.stringify(state())}\n\n`;
+    for (const client of clients) client.write(message);
+  }, PUBLISH_INTERVAL_MS);
 }
 bridge.on("update", publish);
+bridge.on("interaction", (interaction) => {
+  const message = `event: interaction\ndata: ${JSON.stringify(interaction)}\n\n`;
+  for (const client of clients) client.write(message);
+});
 
 function json(response, status, body) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
@@ -61,8 +81,13 @@ const server = http.createServer(async (request, response) => {
   const pathname = new URL(request.url, `http://${host}`).pathname;
   if (request.method === "GET" && files.has(pathname)) {
     const file = files.get(pathname);
-    response.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-store" });
-    response.end(file.body);
+    try {
+      const body = await readFile(file.path);
+      response.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-store" });
+      response.end(body);
+    } catch (error) {
+      json(response, 500, { error: `Could not read ${pathname}` });
+    }
     return;
   }
   if (request.method === "GET" && pathname === "/api/events") {
@@ -73,6 +98,7 @@ const server = http.createServer(async (request, response) => {
     });
     clients.add(response);
     response.write(`data: ${JSON.stringify(state())}\n\n`);
+    response.write(`event: interactions\ndata: ${JSON.stringify(bridge.interactions)}\n\n`);
     request.on("close", () => clients.delete(response));
     return;
   }
@@ -99,14 +125,14 @@ const server = http.createServer(async (request, response) => {
         return json(response, 400, { error: "Select a node and command" });
       }
       await bridge.command(input.mac, input.command, input.value);
-      bridge.log(`${input.mac}: ${input.command} accepted`);
+      bridge.log(`${input.mac}: ${input.command} accepted`, { kind: "command", mac: input.mac });
       let warning;
       if (["pitch", "timbre", "level"].includes(input.command)) {
         try {
           await bridge.command(input.mac, "sound-get");
         } catch (error) {
           warning = `Accepted, but sound state could not be refreshed: ${error.message}`;
-          bridge.log(`Sound state unavailable: ${error.message}`);
+          bridge.log(`Sound state unavailable: ${error.message}`, { kind: "system", mac: input.mac });
         }
       }
       json(response, 200, { ok: true, ...(warning && { warning }) });
@@ -129,6 +155,7 @@ const heartbeat = setInterval(() => {
 
 function shutdown() {
   clearInterval(heartbeat);
+  clearTimeout(publishTimer);
   bridge.close();
   for (const client of clients) client.end();
   server.close();

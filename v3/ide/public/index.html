@@ -4,143 +4,206 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>TESI · Workspace</title>
+  <title>TESI IDE</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header>
-    <a class="brand" href="/">TESI <span class="subbrand">/ WORKSPACE</span></a>
-    <span id="connection" class="connection">Connecting to workspace…</span>
+<div class="app">
+  <header class="titlebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">TESI</span>
+      <span class="brand-sub">IDE</span>
+    </div>
+    <div class="titlebar-actions">
+      <label class="visually-hidden" for="network">Network interface</label>
+      <select id="network"><option value="">Choose a network</option></select>
+      <button id="connect" type="button" class="primary">Connect</button>
+    </div>
   </header>
-  <main>
-    <section class="intro">
-      <div>
-        <p class="eyebrow">LOCAL · EXPERIMENTAL</p>
-        <h1>Workspace</h1>
-        <p>Monitor and control TESI nodes on a local network.</p>
-      </div>
-      <div class="network-picker">
-        <label for="network">Network interface</label>
-        <div class="inline">
-          <select id="network"><option value="">Choose a network</option></select>
-          <button id="connect" type="button">Connect</button>
+
+  <aside class="explorer" aria-label="Explorer">
+    <div class="pane-title"><h2>Nodes</h2><span id="count" class="count">0</span></div>
+    <div id="nodes" class="node-list"></div>
+    <div class="pane-title"><h2>Network</h2></div>
+    <dl class="props">
+      <dt>Interface</dt><dd id="net-interface">—</dd>
+      <dt>Address</dt><dd id="net-address">—</dd>
+      <dt>Broadcast</dt><dd id="net-broadcast">—</dd>
+      <dt>Discovery</dt><dd>every 3 s</dd>
+    </dl>
+  </aside>
+
+  <main class="workbench">
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button type="button" role="tab" id="tab-map" aria-controls="view-map" aria-selected="true" data-view="map">Map</button>
+      <button type="button" role="tab" id="tab-telemetry" aria-controls="view-telemetry" aria-selected="false" tabindex="-1" data-view="telemetry">Telemetry</button>
+      <button type="button" role="tab" id="tab-interaction" aria-controls="view-interaction" aria-selected="false" tabindex="-1" data-view="interaction">Interaction</button>
+    </div>
+
+    <div class="views">
+      <section id="view-map" class="view" role="tabpanel" aria-labelledby="tab-map">
+        <div class="toolbar">
+          <span class="note">Manual layout, not physical location. Drag nodes or use arrow keys. Arrows are observed peer events.</span>
+          <span class="grow"></span>
+          <button type="button" id="reset-layout">Reset layout</button>
         </div>
-        <small>Choose the interface connected to your TESI router.</small>
+        <div id="space" class="space" aria-label="Manual node arrangement">
+          <svg id="links" class="links" aria-hidden="true">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M0 0L10 5L0 10z" fill="#3db9c9"></path>
+              </marker>
+            </defs>
+            <g id="link-layer"></g>
+          </svg>
+          <p id="space-empty" class="space-empty">Discovered nodes appear here.</p>
+        </div>
+        <div class="space-footer"><span id="layout-status" class="caption" role="status" aria-live="polite">Layout is saved in this browser.</span></div>
+      </section>
+
+      <section id="view-telemetry" class="view" role="tabpanel" aria-labelledby="tab-telemetry" hidden>
+        <div class="toolbar">
+          <div id="chart-legend" class="legend" role="group" aria-label="Nodes"></div>
+          <span class="grow"></span>
+          <label>Window
+            <select id="chart-window">
+              <option value="60000">1 min</option>
+              <option value="300000" selected>5 min</option>
+            </select>
+          </label>
+        </div>
+        <div class="chart-grid">
+          <figure class="chart">
+            <figcaption><span class="title">RSSI · dBm</span><span class="readouts" id="read-rssi"></span></figcaption>
+            <canvas id="chart-rssi" role="img" aria-label="RSSI over time"></canvas>
+          </figure>
+          <figure class="chart">
+            <figcaption><span class="title">RTT · ms</span><span class="readouts" id="read-rtt"></span></figcaption>
+            <canvas id="chart-rtt" role="img" aria-label="RTT over time"></canvas>
+          </figure>
+          <figure class="chart">
+            <figcaption><span class="title">Free heap · KB</span><span class="readouts" id="read-heap"></span></figcaption>
+            <canvas id="chart-heap" role="img" aria-label="Free heap over time"></canvas>
+          </figure>
+          <figure class="chart">
+            <figcaption><span class="title">Chip temp. · °C</span><span class="readouts" id="read-temp"></span></figcaption>
+            <canvas id="chart-temp" role="img" aria-label="Chip temperature over time"></canvas>
+          </figure>
+        </div>
+      </section>
+
+      <section id="view-interaction" class="view" role="tabpanel" aria-labelledby="tab-interaction" hidden>
+        <div class="toolbar">
+          <span class="key"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1L11 6L6 11L1 6z" fill="currentColor"></path></svg>Button</span>
+          <span class="key"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="currentColor"></circle></svg>Tone queued (lighter: peer response)</span>
+          <span class="key"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-width="1.5"></circle></svg>Tone queued while muted</span>
+          <span class="key"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 2L10.5 2L6 10.5z" fill="currentColor"></path></svg>Peer event heard</span>
+          <span class="grow"></span>
+          <label>Window
+            <select id="timeline-window">
+              <option value="30000">30 s</option>
+              <option value="60000" selected>1 min</option>
+              <option value="300000">5 min</option>
+            </select>
+          </label>
+        </div>
+        <div class="timeline-wrap">
+          <canvas id="timeline" role="img" aria-label="Timeline of button presses, tones and peer events per node"></canvas>
+          <div id="timeline-tip" class="tooltip" hidden></div>
+        </div>
+        <div class="link-table">
+          <table>
+            <thead><tr><th>Observed link</th><th>Events</th><th>Last</th></tr></thead>
+            <tbody id="link-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section id="activity" class="panel" aria-label="Activity">
+      <div class="panel-bar">
+        <h2>Activity</h2>
+        <div class="chips" role="group" aria-label="Filter activity">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="interaction" aria-pressed="false">Interaction</button>
+          <button type="button" data-filter="command" aria-pressed="false">Commands</button>
+          <button type="button" data-filter="system" aria-pressed="false">System</button>
+        </div>
+        <button type="button" id="panel-toggle" class="toggle" aria-expanded="true" aria-controls="events">Collapse</button>
       </div>
+      <ol id="events" class="events"></ol>
     </section>
+  </main>
 
-    <div id="notice" class="notice" role="status" aria-live="polite">Select a network to discover nodes.</div>
-    <div class="layout">
-      <div class="overview">
-        <section class="panel space-panel">
-          <div class="section-head">
-            <h2>Overview</h2>
-            <span id="count" class="badge">0 nodes</span>
-          </div>
-          <p class="explanation">Manual layout, not physical location or peer topology. Button presses pulse.</p>
-          <div id="space" class="space" aria-label="Manual node arrangement">
-            <p id="space-empty" class="space-empty">Discovered nodes appear here.</p>
-          </div>
-          <div class="layout-actions">
-            <button type="button" id="reset-layout">Reset layout</button>
-            <span id="layout-status" class="caption" role="status" aria-live="polite">Layout is saved in this browser.</span>
-          </div>
-        </section>
+  <aside class="inspector" aria-label="Inspector">
+    <div class="pane-title"><h2>Inspector</h2></div>
+    <p id="inspector-empty" class="empty-state"><strong>No node selected</strong>Select a node in the explorer or on the map to see its state and control it.</p>
 
-        <section class="panel nodes-panel">
-          <div class="section-head">
-            <h2>Nodes</h2>
-          </div>
-          <div id="nodes" class="node-list"><p class="empty">No nodes discovered yet.</p></div>
-          <p class="caption">RSSI is the last reported link to the access point, not distance. RTT is a request/reply measurement.</p>
-        </section>
-
-        <section class="panel telemetry-panel">
-          <div class="section-head">
-            <h2>Telemetry</h2>
-            <label class="window-picker">Window
-              <select id="chart-window">
-                <option value="60000">1 min</option>
-                <option value="300000" selected>5 min</option>
-              </select>
-            </label>
-          </div>
-          <div class="charts">
-            <figure class="chart">
-              <figcaption>RSSI · dBm</figcaption>
-              <canvas id="chart-rssi" role="img" aria-label="RSSI over time, no data yet"></canvas>
-            </figure>
-            <figure class="chart">
-              <figcaption>RTT · ms</figcaption>
-              <canvas id="chart-rtt" role="img" aria-label="RTT over time, no data yet"></canvas>
-            </figure>
-          </div>
-          <ul id="chart-legend" class="legend"></ul>
-          <p class="caption">RSSI is each node's last link measurement to its access point, not distance. RTT is the request/reply time from this computer; a red tick marks a timeout and a break in a line marks a node not seen.</p>
-        </section>
-
-        <section class="panel activity-panel">
-          <div class="section-head">
-            <h2>Activity</h2>
-          </div>
-          <ol id="events" class="events"><li class="empty">Button presses and command results appear here.</li></ol>
-        </section>
+    <div id="inspector-body" class="inspector-scroll" hidden>
+      <header class="node-header">
+        <div class="node-title"><span id="node-dot" class="dot"></span><strong id="node-name"></strong><span id="node-badge" class="badge"></span></div>
+        <div id="node-sub" class="node-sub"></div>
+      </header>
+      <div class="twin-wrap">
+        <svg id="twin" class="twin" viewBox="0 0 320 200" role="img" aria-label="Digital twin of the node"></svg>
+        <p id="twin-caption" class="twin-caption">Schematic, not to scale.</p>
       </div>
 
-      <aside class="panel controls">
-        <h2>Selected node</h2>
-        <p id="selected" class="selected">Select a node in the overview.</p>
-        <p class="caption">Commands are sent to one node. An acknowledgement does not confirm audible output.</p>
-        <fieldset id="controls" disabled>
-          <div class="control-grid">
-          <section class="control-group">
-            <h3>Identity</h3>
-            <label for="label">Label in this browser</label>
-            <div class="inline">
-              <input id="label" type="text" maxlength="32" placeholder="e.g. Board 5">
-              <button type="button" id="save-label">Save label</button>
+      <details class="section" open>
+        <summary>Overview</summary>
+        <dl id="overview" class="props"></dl>
+      </details>
+
+      <fieldset id="controls" disabled>
+        <details class="section" open>
+          <summary>Behavior</summary>
+          <div class="section-body">
+            <div class="field">
+              <label for="mode">Relationship mode</label>
+              <div class="row">
+                <select id="mode">
+                  <option value="0">Echo</option>
+                  <option value="1">Accumulate</option>
+                  <option value="2">Independent</option>
+                </select>
+                <button type="button" data-action="mode">Set mode</button>
+              </div>
             </div>
-            <p class="caption">Labels are stored only in this browser, not on the board.</p>
-          </section>
-          <section class="control-group">
-            <h3>Behavior</h3>
-            <label for="mode">Relationship mode</label>
-            <div class="inline">
-              <select id="mode">
-                <option value="0">Echo</option>
-                <option value="1">Accumulate</option>
-                <option value="2">Independent</option>
-              </select>
-              <button type="button" data-action="mode">Set mode</button>
-            </div>
-            <div class="inline actions">
+            <div class="row split">
               <button type="button" data-action="mute" data-value="1">Mute</button>
               <button type="button" data-action="mute" data-value="0">Unmute</button>
             </div>
-            <div class="inline actions">
-              <button type="button" data-action="peer-trigger" id="peer-trigger">Trigger peer event</button>
-            </div>
-            <p id="peer-requirement" class="caption">Requires node protocol 2.</p>
-          </section>
-          <section class="control-group">
-            <h3>LED</h3>
-            <p class="caption">Manual color replaces the mode indicator.</p>
+            <button type="button" data-action="peer-trigger" id="peer-trigger">Trigger peer event</button>
+            <p id="peer-requirement" class="hint">Requires node protocol 2.</p>
+          </div>
+        </details>
+
+        <details class="section" open>
+          <summary>LED</summary>
+          <div class="section-body">
             <div class="led-fields">
-              <label>Color <input id="color" type="color" value="#ff4f1a"></label>
-              <label>Brightness <input id="brightness" type="number" min="0" max="32" step="1" value="8" required></label>
-              <label>LED <select id="led-index"><option value="-1">All</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+              <div class="field"><label for="color">Color</label><input id="color" type="color" value="#3db9c9"></div>
+              <div class="field"><label for="brightness">Brightness</label><input id="brightness" type="number" min="0" max="32" step="1" value="8" required></div>
+              <div class="field">
+                <label for="led-index">LED</label>
+                <select id="led-index"><option value="-1">All</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+              </div>
             </div>
-            <div class="inline actions">
+            <div class="row split">
               <button type="button" data-action="led">Set color</button>
               <button type="button" data-action="led-follow">Show mode</button>
             </div>
-            <p class="caption">LED color and brightness cannot currently be read back.</p>
-          </section>
-          <section class="control-group">
-            <h3>Sound</h3>
-            <p class="caption">Start quietly. Physical loudness is not calibrated; a startup burst has been heard.</p>
-            <div class="sound-control">
+            <p class="hint">A manual color replaces the mode indicator. Brightness 0–32 applies to the whole ring.</p>
+          </div>
+        </details>
+
+        <details class="section" open>
+          <summary>Sound</summary>
+          <div class="section-body">
+            <div class="field">
               <label for="pitch">Pitch · Hz</label>
               <div class="sound-row">
                 <input id="pitch-slider" type="range" min="80" max="2000" step="1" value="80" aria-label="Pitch slider, Hz" aria-valuetext="Not read">
@@ -148,7 +211,7 @@
                 <button type="button" data-action="pitch">Set</button>
               </div>
             </div>
-            <div class="sound-control">
+            <div class="field">
               <label for="timbre">Timbre · 0–1</label>
               <div class="sound-row">
                 <input id="timbre-slider" type="range" min="0" max="1" step="0.01" value="0" aria-label="Timbre slider" aria-valuetext="Not read">
@@ -156,7 +219,7 @@
                 <button type="button" data-action="timbre">Set</button>
               </div>
             </div>
-            <div class="sound-control">
+            <div class="field">
               <label for="level">Volume · %</label>
               <div class="sound-row">
                 <input id="level-slider" type="range" min="0" max="100" step="1" value="0" aria-label="Volume slider, percent" aria-valuetext="Not read">
@@ -164,20 +227,44 @@
                 <button type="button" data-action="level">Set</button>
               </div>
             </div>
-            <p class="caption">Volume is relative to the digital maximum, not calibrated loudness.</p>
-            <div class="inline actions">
+            <div class="row split">
               <button type="button" data-action="trigger" class="primary">Play local sound</button>
-              <button type="button" data-action="sound-get">Read sound settings</button>
+              <button type="button" data-action="sound-get">Read settings</button>
             </div>
-            <p class="caption">Reading settings replaces unsent sound edits.</p>
-          </section>
+            <p class="hint">Start quietly: volume is relative to the digital maximum, not calibrated loudness. Reading settings replaces unsent edits.</p>
           </div>
-        </fieldset>
-        <p id="result" class="result" role="status" aria-live="polite">Select an online node to control it.</p>
-        <p class="caption">Button presses appear in Activity. Microphone, battery and recording are not yet supported.</p>
-      </aside>
+        </details>
+      </fieldset>
+
+      <details class="section" open>
+        <summary>Health</summary>
+        <dl id="health" class="props"></dl>
+      </details>
+
+      <details class="section">
+        <summary>Identity</summary>
+        <div class="section-body">
+          <div class="field">
+            <label for="label">Label in this browser</label>
+            <div class="row">
+              <input id="label" type="text" maxlength="32" placeholder="e.g. Board 5">
+              <button type="button" id="save-label">Save</button>
+            </div>
+          </div>
+          <p class="hint">Labels are stored only in this browser, not on the board.</p>
+        </div>
+      </details>
     </div>
-  </main>
-  <footer>TESI · Local OSC workspace · Use only on a trusted private network</footer>
+    <p id="result" class="inspector-foot" role="status" aria-live="polite" hidden></p>
+  </aside>
+
+  <footer class="statusbar">
+    <span id="status-connection" class="item"><span class="dot offline"></span>Connecting to the service…</span>
+    <span id="status-network" class="item"></span>
+    <span id="status-nodes" class="item"></span>
+    <span class="spacer"></span>
+    <span id="status-notice" class="item live" role="status" aria-live="polite"></span>
+  </footer>
+</div>
 </body>
 </html>

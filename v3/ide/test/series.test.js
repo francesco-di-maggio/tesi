@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inWindow, niceTicks, splitSegments, valueRange } from "../public/series.js";
+import { inWindow, niceTicks, splitSegments, valueRange } from "../public/lib/series.js";
 
 test("splitSegments breaks runs at timeouts and at gaps longer than the limit", () => {
   const points = [[0, -50], [3000, -51], [6000, null], [9000, -52], [30000, -53], [33000, -54]];

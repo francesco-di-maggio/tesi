@@ -5,7 +5,7 @@ import net from "node:net";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 
-test("workspace serves locally and rejects cross-origin commands", async (t) => {
+async function startServer(t) {
   const probe = net.createServer();
   await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
   const port = probe.address().port;
@@ -25,7 +25,43 @@ test("workspace serves locally and rejects cross-origin commands", async (t) => 
     once(child.stdout, "data"),
     once(child, "exit").then(() => { throw new Error("Server exited before starting"); })
   ]);
-  const url = `http://127.0.0.1:${port}`;
+  return `http://127.0.0.1:${port}`;
+}
+
+test("serves every file under public/ at its path and nothing else", async (t) => {
+  const url = await startServer(t);
+  const page = await fetch(url);
+  assert.match(page.headers.get("content-type"), /text\/html/);
+  const module = await fetch(`${url}/lib/series.js`);
+  assert.equal(module.status, 200);
+  assert.match(module.headers.get("content-type"), /text\/javascript/);
+  assert.match(await module.text(), /export function splitSegments/);
+  assert.equal((await fetch(`${url}/style.css`)).status, 200);
+  for (const route of ["/index.html", "/../package.json", "/lib", "/lib/", "/missing.js", "/%2e%2e/package.json"]) {
+    assert.equal((await fetch(`${url}${route}`)).status, 404, route);
+  }
+});
+
+test("event stream sends state, then the interaction backlog", async (t) => {
+  const url = await startServer(t);
+  const controller = new AbortController();
+  t.after(() => controller.abort());
+  const response = await fetch(`${url}/api/events`, { signal: controller.signal });
+  assert.match(response.headers.get("content-type"), /text\/event-stream/);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  while (!text.includes("event: interactions")) {
+    const { value, done } = await reader.read();
+    assert.equal(done, false);
+    text += decoder.decode(value);
+  }
+  assert.match(text, /^data: \{/);
+  assert.match(text, /event: interactions\ndata: \[\]/);
+});
+
+test("workspace serves locally and rejects cross-origin commands", async (t) => {
+  const url = await startServer(t);
   const page = await fetch(url);
   assert.equal(page.status, 200);
   assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
