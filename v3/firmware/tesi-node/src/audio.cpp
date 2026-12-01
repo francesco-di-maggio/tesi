@@ -1,0 +1,118 @@
+#include "audio.h"
+
+#include <Arduino.h>
+#include <AudioBoard.h>
+#include <driver/i2s_std.h>
+#include <math.h>
+
+namespace {
+constexpr int sampleRate = AUDIOBOARD_SAMPLE_RATE_HZ;
+constexpr int blockSize = 128;
+constexpr int soundSamples = sampleRate / 5;
+constexpr int fadeSamples = sampleRate / 50;
+constexpr float outputLevel = 0.05f;
+constexpr int codecVolume = 50;
+
+enum class Command : uint8_t { Local, Remote, Mute, Unmute };
+QueueHandle_t commands;
+i2s_chan_handle_t tx;
+
+void audioTask(void *) {
+    int16_t samples[blockSize * 2];
+    int position = soundSamples;
+    int waitSamples = 0;
+    float phase = 0.0f;
+    float frequency = 440.0f;
+    bool muted = false;
+
+    while (true) {
+        Command command;
+        while (xQueueReceive(commands, &command, 0) == pdTRUE) {
+            if (command == Command::Mute) {
+                muted = true;
+                position = soundSamples;
+                waitSamples = 0;
+            } else if (command == Command::Unmute) {
+                muted = false;
+            } else if (!muted) {
+                frequency = command == Command::Local ? 440.0f : 660.0f;
+                waitSamples = command == Command::Remote ? sampleRate / 4 : 0;
+                position = 0;
+                phase = 0.0f;
+            }
+        }
+
+        for (int i = 0; i < blockSize; ++i) {
+            float value = 0.0f;
+            if (waitSamples > 0) {
+                --waitSamples;
+            } else if (!muted && position < soundSamples) {
+                float fadeIn = min(1.0f, static_cast<float>(position) / fadeSamples);
+                float fadeOut = min(1.0f, static_cast<float>(soundSamples - 1 - position) / fadeSamples);
+                value = sinf(phase) * outputLevel * min(fadeIn, fadeOut);
+                phase += 2.0f * PI * frequency / sampleRate;
+                if (phase >= 2.0f * PI) phase -= 2.0f * PI;
+                ++position;
+            }
+            int16_t sample = static_cast<int16_t>(value * 32767.0f);
+            samples[2 * i] = sample;
+            samples[2 * i + 1] = sample;
+        }
+
+        size_t written = 0;
+        esp_err_t error = i2s_channel_write(tx, samples, sizeof(samples), &written, portMAX_DELAY);
+        if (error != ESP_OK || written != sizeof(samples)) {
+            Serial.printf("Audio write failed: %s (%u/%u bytes)\n",
+                          esp_err_to_name(error), static_cast<unsigned>(written),
+                          static_cast<unsigned>(sizeof(samples)));
+            vTaskDelete(nullptr);
+            return;
+        }
+    }
+}
+}
+
+bool audioBegin() {
+    if (!AudioBoard.beginSpeaker()) return false;
+    AudioBoard.setVolume(codecVolume);
+
+    i2s_chan_config_t channel = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    channel.auto_clear_after_cb = true;
+    if (i2s_new_channel(&channel, &tx, nullptr) != ESP_OK) return false;
+
+    i2s_std_config_t config = {
+        .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(sampleRate),
+        .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
+        .gpio_cfg = {
+            .mclk = I2S_GPIO_UNUSED,
+            .bclk = static_cast<gpio_num_t>(AUDIOBOARD_PIN_I2S_BCLK),
+            .ws = static_cast<gpio_num_t>(AUDIOBOARD_PIN_I2S_WS),
+            .dout = static_cast<gpio_num_t>(AUDIOBOARD_PIN_I2S_DOUT),
+            .din = I2S_GPIO_UNUSED,
+            .invert_flags = { .mclk_inv = false, .bclk_inv = false, .ws_inv = false },
+        },
+    };
+    if (i2s_channel_init_std_mode(tx, &config) != ESP_OK) return false;
+
+    int16_t silence[blockSize * 2] = {};
+    size_t loaded;
+    do {
+        loaded = 0;
+        if (i2s_channel_preload_data(tx, silence, sizeof(silence), &loaded) != ESP_OK) return false;
+    } while (loaded == sizeof(silence));
+    if (i2s_channel_enable(tx) != ESP_OK) return false;
+
+    commands = xQueueCreate(8, sizeof(Command));
+    if (!commands) return false;
+    return xTaskCreatePinnedToCore(audioTask, "tesi-audio", 4096, nullptr, 5, nullptr, 1) == pdPASS;
+}
+
+bool audioTrigger(bool remote) {
+    Command command = remote ? Command::Remote : Command::Local;
+    return xQueueSend(commands, &command, 0) == pdTRUE;
+}
+
+bool audioSetMuted(bool muted) {
+    Command command = muted ? Command::Mute : Command::Unmute;
+    return xQueueSend(commands, &command, 0) == pdTRUE;
+}

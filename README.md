@@ -15,12 +15,13 @@ Documentation: **[francescodimaggio.nl/tesi](https://francescodimaggio.nl/tesi/)
 ## Versions
 | Version | Board | Sound | Files |
 |---|---|---|---|
-| V3 | Waveshare ESP32-S3-AUDIO-Board | On the node (Pure Data) | In progress, see the site |
+| V3 | Waveshare ESP32-S3-AUDIO-Board | On the node (C++ and Pure Data experiments) | [`v3/`](v3/) |
 | V2 | Custom PCB, Adafruit ESP32 Feather V2 | On a computer (Max) | `arduino/`, `kicad/`, `max/`, `oocsi/`, `ableton/` |
 | V1 | Breadboard, Adafruit ESP32 Feather | On a computer (Max) | — |
 
 ## Repository Contents
 * `arduino/` – V2 firmware for sensor data collection and communication.
+* `v3/` – V3 node firmware experiments.
 * `kicad/` – V2 schematics and PCB layout.
 * `max/` – Max patches for data processing, mapping and control.
 * `oocsi/` – OOCSI local server.
