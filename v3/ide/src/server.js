@@ -11,6 +11,8 @@ const publicDir = new URL("../public/", import.meta.url);
 const files = new Map(await Promise.all([
   ["/", "index.html", "text/html; charset=utf-8"],
   ["/app.js", "app.js", "text/javascript; charset=utf-8"],
+  ["/graph.js", "graph.js", "text/javascript; charset=utf-8"],
+  ["/series.js", "series.js", "text/javascript; charset=utf-8"],
   ["/style.css", "style.css", "text/css; charset=utf-8"]
 ].map(async ([route, file, type]) => [route, { body: await readFile(fileURLToPath(new URL(file, publicDir))), type }])));
 

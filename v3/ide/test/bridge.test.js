@@ -70,6 +70,8 @@ test("discovers, subscribes, reads sound, measures RTT and correlates commands",
   assert.equal(node.rssi, -55);
   assert.equal(node.sound.pitch, 440);
   assert.ok(node.rtt >= 0);
+  assert.ok(node.history.rssi.length >= 1 && node.history.rssi.every(([time, value]) => time > 0 && value === -55));
+  assert.ok(node.history.rtt.some(([, value]) => value === node.rtt));
   for (const [firmware, protocol, mode, muted, uptime] of [
     ["test", 1, 9, 0, 11], ["test", 1, 0, 2, 11], ["test", 0, 0, 0, 11],
     ["test", 1, 0, 0, -1], ["", 1, 0, 0, 11]

@@ -6,6 +6,7 @@ import { control, decode, encode } from "./protocol.js";
 
 const NODE_PORT = 42101;
 const OFFLINE_MS = 10000;
+const HISTORY_POINTS = 150;
 const int = (value) => ({ type: "integer", value });
 const str = (value) => ({ type: "string", value });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -37,10 +38,16 @@ export class Bridge extends EventEmitter {
         rssi: node.rssi, mode: node.mode, muted: node.muted, uptime: node.uptime,
         lastSeen: node.lastSeen, online: now - node.lastSeen < OFFLINE_MS,
         rtt: node.rtt, rttState: node.rttState, sound: node.sound,
-        eventsStatus: node.eventsStatus
+        eventsStatus: node.eventsStatus, history: node.history
       })),
       events: this.events
     };
+  }
+
+  record(node, series, value) {
+    const points = node.history[series];
+    points.push([Date.now(), value]);
+    if (points.length > HISTORY_POINTS) points.shift();
   }
 
   update() {
@@ -159,6 +166,7 @@ export class Bridge extends EventEmitter {
       this.pings.delete(node.mac);
       node.rtt = null;
       node.rttState = "timeout";
+      this.record(node, "rtt", null);
       this.update();
     }, 1800);
     this.pings.set(node.mac, { id, started, timer });
@@ -261,7 +269,7 @@ export class Bridge extends EventEmitter {
       if (!node) {
         node = { mac, queue: Promise.resolve(), queued: 0, lastCommand: 0, revision: 0,
           subscriptionAttempt: 0, eventsStatus: "pending", rtt: null, rttState: "pending", sound: null,
-          notSeen: false };
+          notSeen: false, history: { rssi: [], rtt: [] } };
         this.nodes.set(mac, node);
       }
       if (restarted || returned) {
@@ -279,6 +287,7 @@ export class Bridge extends EventEmitter {
         node.rttState = "pending";
       }
       [node.ip, node.firmware, node.protocol, node.rssi, node.mode, node.muted, node.uptime] = values.slice(1);
+      this.record(node, "rssi", node.rssi);
       node.lastSeen = Date.now();
       node.notSeen = false;
       if (isNew || restarted || returned) {
@@ -345,6 +354,7 @@ export class Bridge extends EventEmitter {
       this.pings.delete(mac);
       node.rtt = Math.round((performance.now() - ping.started) * 10) / 10;
       node.rttState = "received";
+      this.record(node, "rtt", node.rtt);
       this.update();
     }
   }

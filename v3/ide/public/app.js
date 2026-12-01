@@ -1,3 +1,5 @@
+import { drawChart } from "./graph.js";
+
 const $ = (id) => document.getElementById(id);
 let state = { nodes: [], interfaces: [], events: [], network: null };
 let connected = false;
@@ -317,12 +319,76 @@ function renderEvents() {
   }
 }
 
+const palette = ["#ff551d", "#6ec6ff", "#8bc69b", "#e0b04f", "#c49cff", "#ff8fb1"];
+const nodeColors = new Map();
+const legendButtons = new Map();
+
+function colorFor(mac) {
+  if (!nodeColors.has(mac)) nodeColors.set(mac, palette[nodeColors.size % palette.length]);
+  return nodeColors.get(mac);
+}
+
+function shortName(node) {
+  return labels[node.mac] || node.mac.slice(-5);
+}
+
+function renderLegend() {
+  const current = new Set(state.nodes.map((node) => node.mac));
+  for (const [mac, entry] of legendButtons) {
+    if (!current.has(mac)) { entry.item.remove(); legendButtons.delete(mac); }
+  }
+  for (const node of state.nodes) {
+    let entry = legendButtons.get(node.mac);
+    if (!entry) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      const swatch = document.createElement("span");
+      swatch.className = "swatch";
+      swatch.style.background = colorFor(node.mac);
+      const text = document.createElement("span");
+      button.append(swatch, text);
+      button.addEventListener("click", () => choose(node.mac));
+      item.append(button);
+      $("chart-legend").append(item);
+      entry = { item, button, text };
+      legendButtons.set(node.mac, entry);
+    }
+    const rtt = node.rttState === "received" ? `${node.rtt} ms` : node.rttState === "timeout" ? "timeout" : "—";
+    entry.text.textContent = `${shortName(node)} · ${node.online ? `${node.rssi} dBm · ${rtt}` : "not seen"}`;
+    entry.button.setAttribute("aria-pressed", String(node.mac === selected));
+  }
+}
+
+function renderTelemetry() {
+  const windowMs = Number($("chart-window").value);
+  const charts = [
+    { key: "rssi", canvas: "chart-rssi", label: "RSSI", unit: "dBm", minSpan: 10 },
+    { key: "rtt", canvas: "chart-rtt", label: "RTT", unit: "ms", minSpan: 5 }
+  ];
+  for (const chart of charts) {
+    const series = state.nodes.map((node) => ({
+      color: colorFor(node.mac),
+      selected: node.mac === selected,
+      points: node.history?.[chart.key] ?? []
+    }));
+    drawChart($(chart.canvas), series, { windowMs, maxGapMs: 9000, minSpan: chart.minSpan });
+    const latest = state.nodes.map((node) => {
+      const value = chart.key === "rssi" ? node.rssi : node.rtt;
+      return `${shortName(node)} ${Number.isFinite(value) ? `${value} ${chart.unit}` : "no value"}`;
+    });
+    $(chart.canvas).setAttribute("aria-label", `${chart.label} over time. ${latest.join("; ") || "No nodes yet."}`);
+  }
+}
+
 function render() {
   renderInterfaces();
   renderSpace();
   renderNodes();
   renderControls();
   renderEvents();
+  renderLegend();
+  renderTelemetry();
 }
 
 $("reset-layout").addEventListener("click", () => {
@@ -437,6 +503,10 @@ document.querySelectorAll("[data-action]").forEach((button) => {
     }
   });
 });
+
+$("chart-window").addEventListener("change", renderTelemetry);
+window.addEventListener("resize", renderTelemetry);
+setInterval(renderTelemetry, 1000);
 
 const stream = new EventSource("/api/events");
 stream.onopen = () => {

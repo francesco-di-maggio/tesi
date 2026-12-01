@@ -56,6 +56,30 @@
           <p class="caption">RSSI is the last reported link to the access point, not distance. RTT is a request/reply measurement.</p>
         </section>
 
+        <section class="panel telemetry-panel">
+          <div class="section-head">
+            <h2>Telemetry</h2>
+            <label class="window-picker">Window
+              <select id="chart-window">
+                <option value="60000">1 min</option>
+                <option value="300000" selected>5 min</option>
+              </select>
+            </label>
+          </div>
+          <div class="charts">
+            <figure class="chart">
+              <figcaption>RSSI · dBm</figcaption>
+              <canvas id="chart-rssi" role="img" aria-label="RSSI over time, no data yet"></canvas>
+            </figure>
+            <figure class="chart">
+              <figcaption>RTT · ms</figcaption>
+              <canvas id="chart-rtt" role="img" aria-label="RTT over time, no data yet"></canvas>
+            </figure>
+          </div>
+          <ul id="chart-legend" class="legend"></ul>
+          <p class="caption">RSSI is each node's last link measurement to its access point, not distance. RTT is the request/reply time from this computer; a red tick marks a timeout and a break in a line marks a node not seen.</p>
+        </section>
+
         <section class="panel activity-panel">
           <div class="section-head">
             <h2>Activity</h2>

@@ -37,6 +37,11 @@ longer seen and when it returns. RSSI is the last node-to-access-point
 measurement in dBm, not a distance estimate; it may be stale when the node
 is not seen. RTT is a local request/reply
 measurement; a timeout may also be caused by packet loss or rate limits.
+The Telemetry charts plot RSSI and RTT for every node over a sliding one or
+five minute window. A red tick marks an RTT timeout and a break in a line marks
+a node not seen. The service keeps about the last 7 minutes of samples in
+memory, so a reload of the page keeps the history but stopping the service
+clears it.
 Button-press subscriptions are renewed automatically; button releases are not
 reported. Sound settings are read from the node, while LED color and brightness
 cannot currently be read back. Acknowledgements indicate acceptance, not
