@@ -137,6 +137,7 @@ it requires coordinated changes to the firmware and its clients.
 | `/tesi/v3/sound/timbre` | `siif` | Harmonic mix, 0.0–1.0. |
 | `/tesi/v3/sound/level` | `siif` | Digital level relative to the existing low maximum, 0.0–1.0. |
 | `/tesi/v3/sound/trigger` | `sii` | Play the local pitch without sending a peer event; respects mute. |
+| `/tesi/v3/peer/trigger` | `sii` | Play the local pitch and send a peer event, as Key1 does (protocol 2). |
 | `/tesi/v3/sound/get` | `sii` | Also returns `/tesi/v3/sound` `sifff`: MAC, request ID, pitch, timbre and level. |
 | `/tesi/v3/events/subscribe` | `siii` | 1 subscribes or renews; 0 unsubscribes. |
 
@@ -147,6 +148,9 @@ to the whole ring. Sound parameters and LED state reset on reboot. Timbre and
 level are smoothed in the audio task; the normalized three-harmonic synth
 does not exceed the previous fixed digital peak. Actual speaker loudness is
 not calibrated. Peer responses retain their relationship-mode pitches.
+For a peer trigger, an unavailable acknowledgement can follow local playback
+if the peer broadcast fails. A successful acknowledgement does not confirm
+that peers received or played the event.
 
 An event subscription lasts 30 seconds and is cleared on disconnect; renew it
 before expiry. Each node supports up to four requester-IP/port pairs. Accepted

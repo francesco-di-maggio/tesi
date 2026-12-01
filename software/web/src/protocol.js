@@ -42,6 +42,8 @@ export function control(command, value) {
     }
     case "trigger":
       return ["/tesi/v3/sound/trigger", []];
+    case "peer-trigger":
+      return ["/tesi/v3/peer/trigger", []];
     case "sound-get":
       return ["/tesi/v3/sound/get", []];
     case "subscribe":

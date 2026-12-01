@@ -19,7 +19,7 @@ header { height: 74px; display: flex; align-items: center; justify-content: spac
 .connection::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #777; }
 .connection.online::before { background: #8bc69b; }
 .connection.error::before { background: var(--accent); }
-main { padding: 48px 0 64px; }
+main { padding: 32px 0 64px; }
 .intro { display: flex; align-items: end; justify-content: space-between; gap: 30px; margin-bottom: 28px; }
 .eyebrow { color: var(--accent); margin: 0 0 12px; }
 h1, h2, h3, p { margin-top: 0; }
@@ -42,21 +42,28 @@ button:disabled, fieldset:disabled { opacity: .46; cursor: not-allowed; }
 .primary { background: var(--accent); border-color: var(--accent); color: #160b07; font-weight: 700; }
 .notice { border-left: 2px solid var(--accent); color: #dedee2; background: #211a18; padding: 12px 15px; font-size: 13px; margin-bottom: 22px; }
 .notice.error, .result.error { color: #ffad95; }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 20px; align-items: start; }
-.overview { display: grid; gap: 20px; min-width: 0; }
+.layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "space nodes" "space activity" "controls controls"; gap: 20px; align-items: start; }
+.overview { display: contents; }
+.space-panel { grid-area: space; }
+.nodes-panel { grid-area: nodes; }
+.activity-panel { grid-area: activity; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 24px; min-width: 0; }
 .section-head { display: flex; justify-content: space-between; align-items: start; gap: 15px; margin-bottom: 15px; }
 .badge { color: var(--dim); padding: 7px 10px; border: 1px solid var(--line); border-radius: 30px; white-space: nowrap; }
 .explanation { font-size: 13px; margin-bottom: 16px; }
-.space { height: 300px; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: #101013; touch-action: none; }
+.space { height: 260px; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: #101013; touch-action: pan-y; }
 .space-empty { position: absolute; left: 16px; bottom: 0; color: var(--dim); font-size: 12px; }
 .layout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
 .layout-actions .caption { margin: 0; }
 .layout-actions .error { color: #ffad95; }
-.space-node { position: absolute; transform: translate(-50%, -50%); max-width: 160px; min-height: 36px; background: transparent; border-color: transparent; font: 12px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; touch-action: none; }
+.space-node { position: absolute; transform: translate(-50%, -50%); max-width: 160px; min-height: 36px; background: transparent; border-color: transparent; font: 12px ui-monospace, monospace; text-overflow: ellipsis; touch-action: none; }
+.space-node-label { display: inline-block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
 .space-node::before, .status-dot { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; background: #8bc69b; }
 .space-node.offline::before, .status-dot.offline { background: #777; }
 .space-node.selected { color: var(--accent); }
+.space-node.pulse::after { content: ""; position: absolute; left: 10px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border: 1px solid var(--accent); border-radius: 50%; pointer-events: none; animation: node-pulse 800ms ease-out forwards; }
+@keyframes node-pulse { from { transform: scale(1); opacity: 1; } to { transform: scale(4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .space-node.pulse::after { animation-duration: 1ms; } }
 .caption { margin: 12px 0 0; }
 .node-list { display: grid; gap: 8px; }
 .node-card { display: grid; width: 100%; text-align: left; grid-template-columns: minmax(130px, 1fr) repeat(3, minmax(60px, auto)); gap: 12px; align-items: center; padding: 12px 14px; background: #1d1d21; white-space: normal; }
@@ -66,10 +73,11 @@ button:disabled, fieldset:disabled { opacity: .46; cursor: not-allowed; }
 .node-metric { color: #e3e3e7; font: 12px/1.4 ui-monospace, monospace; }
 .node-metric small { margin: 0; font: 10px/1.4 ui-monospace, monospace; color: var(--dim); }
 .empty { color: var(--dim); font-size: 13px; margin: 0; }
-.controls { position: sticky; top: 20px; }
+.controls { grid-area: controls; }
 #selected { margin: 12px 0 0; overflow-wrap: anywhere; white-space: pre-line; font: 13px/1.5 ui-monospace, monospace; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-.control-group { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px; }
+.control-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 20px; }
+.control-group { min-width: 0; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px; }
 .control-group .caption { margin: 0 0 12px; }
 .actions { margin-top: 10px; flex-wrap: wrap; }
 .led-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
@@ -85,9 +93,11 @@ input[type="color"] { padding: 3px; }
 .events li { border-top: 1px solid var(--line); padding: 9px 0; color: #dedee2; font-size: 12px; overflow-wrap: anywhere; }
 .events time { color: var(--dim); margin-right: 10px; font-family: ui-monospace, monospace; }
 footer { border-top: 1px solid var(--line); padding: 20px 0 30px; color: var(--dim); font: 11px/1.5 ui-monospace, monospace; }
-@media (max-width: 920px) {
-  .layout { grid-template-columns: 1fr; }
-  .controls { position: static; }
+@media (max-width: 1200px) {
+  .control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; grid-template-areas: "space" "nodes" "controls" "activity"; }
 }
 @media (max-width: 600px) {
   header, main, footer { width: calc(100% - 32px); }
@@ -95,6 +105,7 @@ footer { border-top: 1px solid var(--line); padding: 20px 0 30px; color: var(--d
   .intro { flex-direction: column; align-items: stretch; }
   .network-picker { min-width: 0; }
   .panel { padding: 18px; }
+  .control-grid { grid-template-columns: minmax(0, 1fr); }
   .node-card { grid-template-columns: 1fr 1fr; }
   .space { height: 260px; }
 }

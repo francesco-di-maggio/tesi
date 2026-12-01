@@ -38,7 +38,7 @@
             <h2>Overview</h2>
             <span id="count" class="badge">0 nodes</span>
           </div>
-          <p class="explanation">Manual layout. Not physical location or peer topology.</p>
+          <p class="explanation">Manual layout, not physical location or peer topology. Button presses pulse.</p>
           <div id="space" class="space" aria-label="Manual node arrangement">
             <p id="space-empty" class="space-empty">Discovered nodes appear here.</p>
           </div>
@@ -48,7 +48,7 @@
           </div>
         </section>
 
-        <section class="panel">
+        <section class="panel nodes-panel">
           <div class="section-head">
             <h2>Nodes</h2>
           </div>
@@ -56,7 +56,7 @@
           <p class="caption">RSSI is the node’s link to its access point, not distance. RTT is a request/reply measurement.</p>
         </section>
 
-        <section class="panel">
+        <section class="panel activity-panel">
           <div class="section-head">
             <h2>Activity</h2>
           </div>
@@ -69,6 +69,7 @@
         <p id="selected" class="selected">Select a node in the overview.</p>
         <p class="caption">Commands are sent to one node. An acknowledgement does not confirm audible output.</p>
         <fieldset id="controls" disabled>
+          <div class="control-grid">
           <section class="control-group">
             <h3>Identity</h3>
             <label for="label">Label in this browser</label>
@@ -93,6 +94,10 @@
               <button type="button" data-action="mute" data-value="1">Mute</button>
               <button type="button" data-action="mute" data-value="0">Unmute</button>
             </div>
+            <div class="inline actions">
+              <button type="button" data-action="peer-trigger" id="peer-trigger">Trigger peer event</button>
+            </div>
+            <p id="peer-requirement" class="caption">Requires node protocol 2.</p>
           </section>
           <section class="control-group">
             <h3>LED</h3>
@@ -141,6 +146,7 @@
               <button type="button" data-action="sound-get">Read sound settings</button>
             </div>
           </section>
+          </div>
         </fieldset>
         <p id="result" class="result" role="status" aria-live="polite">Select an online node to control it.</p>
         <p class="caption">Button presses appear in Activity. Microphone, battery and recording are not yet supported.</p>

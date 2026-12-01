@@ -1,4 +1,5 @@
 import dgram from "node:dgram";
+import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { performance } from "node:perf_hooks";
 import { control, decode, encode } from "./protocol.js";
@@ -46,8 +47,8 @@ export class Bridge extends EventEmitter {
     this.emit("update", this.snapshot());
   }
 
-  log(message) {
-    this.events.unshift({ time: Date.now(), message });
+  log(message, details = {}) {
+    this.events.unshift({ id: randomUUID(), time: Date.now(), message, ...details });
     this.events.length = Math.min(this.events.length, 40);
     this.update();
   }
@@ -182,6 +183,7 @@ export class Bridge extends EventEmitter {
     if (!this.socket || !node || Date.now() - node.lastSeen >= OFFLINE_MS) {
       throw new Error("Node is not currently reachable");
     }
+    if (name === "peer-trigger" && node.protocol < 2) throw new Error("Peer trigger requires node protocol 2");
     if (node.queued >= 32) throw new Error("Too many pending commands for this node");
     node.queued++;
     const generation = this.generation;
@@ -283,7 +285,7 @@ export class Bridge extends EventEmitter {
       }
       this.update();
     } else if (packet.address === "/tesi/v3/button" && types === "string,integer") {
-      this.log(`${mac}: button ${values[1]} pressed`);
+      this.log(`${mac}: button ${values[1]} pressed`, { kind: "button", mac, button: values[1] });
     } else if (packet.address === "/tesi/v3/pong" && types === "string,integer") {
       const ping = this.pings.get(mac);
       if (!ping || ping.id !== values[1]) return;

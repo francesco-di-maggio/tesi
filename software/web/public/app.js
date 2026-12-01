@@ -9,6 +9,7 @@ const soundDirty = new Set();
 const soundNames = ["pitch", "timbre", "level"];
 const positions = new Map();
 const markers = new Map();
+let knownEvents = null;
 let labels = {};
 try {
   const saved = JSON.parse(localStorage.getItem("tesi-node-positions") ?? "{}");
@@ -120,6 +121,9 @@ function addMarker(node, index) {
   marker.className = "space-node";
   marker.dataset.mac = node.mac;
   marker.title = "Select or drag this node. Arrow keys move it.";
+  const label = document.createElement("span");
+  label.className = "space-node-label";
+  marker.append(label);
   moveMarker(marker, nodePosition(node.mac, index));
   let start = null;
   let dragged = false;
@@ -157,6 +161,9 @@ function addMarker(node, index) {
     moveMarker(marker, position);
     savePositions();
   });
+  marker.addEventListener("animationend", (event) => {
+    if (event.animationName === "node-pulse") marker.classList.remove("pulse");
+  });
   $("space").append(marker);
   markers.set(node.mac, marker);
 }
@@ -169,13 +176,27 @@ function renderSpace() {
   state.nodes.forEach((node, index) => {
     if (!markers.has(node.mac)) addMarker(node, index);
     const marker = markers.get(node.mac);
-    marker.textContent = labels[node.mac] || node.mac.slice(-8);
+    marker.querySelector(".space-node-label").textContent = labels[node.mac] || node.mac.slice(-8);
     marker.setAttribute("aria-label", `${node.mac}, ${node.online ? "online" : "not seen"}`);
     marker.classList.toggle("offline", !node.online);
     marker.classList.toggle("selected", node.mac === selected);
   });
   $("space-empty").hidden = state.nodes.length > 0;
   $("count").textContent = `${state.nodes.length} ${state.nodes.length === 1 ? "node" : "nodes"}`;
+}
+
+function renderGraphEvents() {
+  if (knownEvents) {
+    for (const event of [...state.events].reverse()) {
+      if (event.kind !== "button" || !event.id || knownEvents.has(event.id)) continue;
+      const marker = markers.get(event.mac);
+      if (!marker) continue;
+      marker.classList.remove("pulse");
+      void marker.offsetWidth;
+      marker.classList.add("pulse");
+    }
+  }
+  knownEvents = new Set(state.events.map((event) => event.id).filter(Boolean));
 }
 
 function metric(label, value) {
@@ -223,6 +244,8 @@ function renderNodes() {
 function renderControls() {
   const node = state.nodes.find((entry) => entry.mac === selected);
   $("controls").disabled = !connected || !node?.online;
+  $("peer-trigger").disabled = !node || node.protocol < 2 || $("peer-trigger").dataset.pending === "true";
+  $("peer-requirement").hidden = Boolean(node && node.protocol >= 2);
   if (!node) {
     $("selected").textContent = "Select a node in the overview.";
     return;
@@ -357,6 +380,7 @@ document.querySelectorAll("[data-action]").forEach((button) => {
       value = action === "level" ? soundValue / 100 : soundValue;
     }
     const mac = selected;
+    button.dataset.pending = "true";
     button.disabled = true;
     result(`Sending ${actionLabel}…`);
     try {
@@ -368,7 +392,9 @@ document.querySelectorAll("[data-action]").forEach((button) => {
     } catch (error) {
       if (selected === mac) result(`${actionLabel}: ${error.message}`, true);
     } finally {
-      button.disabled = false;
+      delete button.dataset.pending;
+      const current = state.nodes.find((node) => node.mac === selected);
+      button.disabled = action === "peer-trigger" && (!current || current.protocol < 2);
     }
   });
 });
@@ -392,4 +418,5 @@ stream.onmessage = (event) => {
   if (state.error) message(state.error, true);
   else if (state.network) message(`Monitoring ${state.network.name} · ${state.network.address} · broadcast ${state.network.broadcast}`);
   render();
+  renderGraphEvents();
 };

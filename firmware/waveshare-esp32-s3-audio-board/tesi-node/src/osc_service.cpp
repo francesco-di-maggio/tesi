@@ -59,8 +59,8 @@ void sendStatus(const IPAddress &destination, uint16_t port, Behavior::Mode mode
     String mac = WiFi.macAddress();
     String ip = WiFi.localIP().toString();
     OSCMessage response("/tesi/v3/status");
-    response.add(mac.c_str()).add(ip.c_str()).add("v3-demo-osc2");
-    response.add(static_cast<int32_t>(1));
+    response.add(mac.c_str()).add(ip.c_str()).add("v3-demo-osc3");
+    response.add(static_cast<int32_t>(2));
     response.add(static_cast<int32_t>(WiFi.RSSI()));
     response.add(static_cast<int32_t>(mode));
     response.add(static_cast<int32_t>(muted));
@@ -116,6 +116,9 @@ bool parseControl(OSCMessage &message, const IPAddress &sender, OscControl &cont
         types = "sii";
     } else if (strcmp(address, "/tesi/v3/sound/get") == 0) {
         control.type = OscControlType::SoundGet;
+        types = "sii";
+    } else if (strcmp(address, "/tesi/v3/peer/trigger") == 0) {
+        control.type = OscControlType::PeerTrigger;
         types = "sii";
     } else {
         Serial.println("Ignoring unknown OSC address");

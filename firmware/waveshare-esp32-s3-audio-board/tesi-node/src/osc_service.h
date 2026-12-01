@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 enum class OscControlType : uint8_t {
-    Mute, Mode, Led, LedFollow, Subscribe, Pitch, Timbre, Level, Trigger, SoundGet
+    Mute, Mode, Led, LedFollow, Subscribe, Pitch, Timbre, Level, Trigger, SoundGet, PeerTrigger
 };
 enum class OscResult : int32_t { Applied = 0, InvalidValue = 1, Unavailable = 2 };
 

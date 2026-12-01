@@ -28,8 +28,11 @@ void networkBegin(const char *ssid, const char *password) {
     Serial.println("Connecting to Wi-Fi");
 }
 
-void networkSendPeerEvent() {
-    if (!networkReady) return;
+bool networkSendPeerEvent() {
+    if (!networkReady) {
+        Serial.println("Network unavailable; event not sent");
+        return false;
+    }
     IPAddress ip = WiFi.localIP();
     IPAddress mask = WiFi.subnetMask();
     IPAddress broadcast;
@@ -39,8 +42,10 @@ void networkSendPeerEvent() {
         udp.write(reinterpret_cast<const uint8_t *>(message.c_str()), message.length()) != message.length() ||
         !udp.endPacket()) {
         Serial.println("Network send failed");
+        return false;
     } else {
         Serial.println("Network event sent");
+        return true;
     }
 }
 

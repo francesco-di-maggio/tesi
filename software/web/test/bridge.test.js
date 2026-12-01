@@ -25,6 +25,7 @@ test("discovers, subscribes, reads sound, measures RTT and correlates commands",
   t.after(() => { bridge.close(); board.close(); });
   const received = [];
   let dropSound = false;
+  let rejectPeer = false;
   board.on("message", (data, remote) => {
     const packet = decode(data);
     const values = packet.args.map((arg) => arg.value);
@@ -42,6 +43,10 @@ test("discovers, subscribes, reads sound, measures RTT and correlates commands",
       }
       if (packet.address === "/tesi/v3/mode/set") {
         send("/tesi/v3/ack", [s(mac), i(values[2]), i(1)]);
+        return;
+      }
+      if (packet.address === "/tesi/v3/peer/trigger" && rejectPeer) {
+        send("/tesi/v3/ack", [s(mac), i(values[2]), i(2)]);
         return;
       }
       send("/tesi/v3/ack", [s(mac), i(values[2]), i(0)]);
@@ -64,11 +69,23 @@ test("discovers, subscribes, reads sound, measures RTT and correlates commands",
   await bridge.command(mac, "led", [-1, 255, 0, 0, 8]);
   const led = received.find((packet) => packet.address === "/tesi/v3/led/set");
   assert.deepEqual(led.args.slice(3).map((arg) => arg.value), [-1, 255, 0, 0, 8]);
+  await assert.rejects(bridge.command(mac, "peer-trigger"), /requires node protocol 2/);
+  bridge.nodes.get(mac).protocol = 2;
+  await bridge.command(mac, "peer-trigger");
+  const peer = received.find((packet) => packet.address === "/tesi/v3/peer/trigger");
+  assert.deepEqual(peer.args.map((arg) => arg.type), ["string", "integer", "integer"]);
+  assert.equal(peer.args[0].value, mac);
+  rejectPeer = true;
+  await assert.rejects(bridge.command(mac, "peer-trigger"), /Node unavailable/);
   await assert.rejects(bridge.command(mac, "mode", 2), /Node rejected value/);
   await assert.rejects(bridge.command(mac, "mode", 8), /Invalid command/);
 
   board.send(encode("/tesi/v3/button", [s(mac), i(3)]), bridge.socket.address().port, "127.0.0.1");
   await waitFor(() => bridge.snapshot().events.some((event) => event.message.includes("button 3")));
+  const press = bridge.snapshot().events.find((event) => event.kind === "button");
+  assert.equal(press.mac, mac);
+  assert.equal(press.button, 3);
+  assert.ok(press.id);
 
   board.send(encode("/tesi/v3/status", [s(mac), s("127.0.0.1"), s("test"), i(1), i(-55), i(0), i(0), i(1)]),
     bridge.socket.address().port, "127.0.0.1");

@@ -89,6 +89,9 @@ OscResult applyControl(const OscControl &control) {
     }
     case OscControlType::Trigger:
         return audioTrigger(localPitch, false) ? OscResult::Applied : OscResult::Unavailable;
+    case OscControlType::PeerTrigger:
+        if (!audioTrigger(localPitch, false)) return OscResult::Unavailable;
+        return networkSendPeerEvent() ? OscResult::Applied : OscResult::Unavailable;
     case OscControlType::SoundGet:
         return oscServiceSoundState(control, localPitch, soundTimbre, soundLevel)
             ? OscResult::Applied : OscResult::Unavailable;

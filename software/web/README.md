@@ -28,7 +28,8 @@ Set `PORT` before starting if 8765 is already in use.
 The diagram is a manually arranged workspace, not a location estimate or
 observed peer topology. Drag nodes or use arrow keys. Positions and optional
 labels are stored in this browser, not on the boards; Reset layout clears
-saved positions.
+saved positions. A subscribed button press briefly highlights its node; it
+does not show peer delivery.
 
 Discovery runs every three seconds. A node not seen for ten seconds is marked
 as not seen, not definitively offline. Activity records when a node is no
@@ -43,6 +44,9 @@ Pitch, timbre and volume can be adjusted with sliders or number fields.
 Click Set to send a value. Volume is 0–100% of the firmware's digital maximum,
 not measured loudness or sound pressure. Show mode restores the LED mode
 indicator after setting a manual color.
+Trigger peer event plays locally and sends a peer event, like Key1. It requires
+node protocol 2; already-flashed protocol 1 nodes need a firmware update.
+An acknowledgement does not confirm peer reception or sound.
 The workspace listens for OSC replies on UDP port 42104; it can run alongside
 the Max/Pd monitor (42102) and Max controls (42103).
 
