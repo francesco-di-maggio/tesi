@@ -12,6 +12,7 @@ constexpr int sampleRate = AUDIOBOARD_SAMPLE_RATE_HZ;
 constexpr int blockSize = 128;
 constexpr int soundSamples = sampleRate / 5;
 constexpr int fadeSamples = sampleRate / 50;
+constexpr float transitionGainStep = 1.0f / fadeSamples;
 constexpr float outputLevel = 0.05f;
 constexpr int codecVolume = 50;
 
@@ -36,38 +37,83 @@ void audioTask(void *) {
     float targetTimbre = 0.0f;
     float level = 1.0f;
     float targetLevel = 1.0f;
+    float transitionGain = 1.0f;
+    float pendingFrequency = 440.0f;
+    int pendingWaitSamples = 0;
+    bool restartPending = false;
+    bool mutePending = false;
     bool muted = false;
 
     while (true) {
         Command command;
         while (xQueueReceive(commands, &command, 0) == pdTRUE) {
             if (command.type == CommandType::Mute) {
-                muted = true;
-                position = soundSamples;
-                waitSamples = 0;
+                restartPending = false;
+                if (!muted && waitSamples == 0 && position < soundSamples && transitionGain > 0.0f) {
+                    mutePending = true;
+                } else {
+                    muted = true;
+                    mutePending = false;
+                    position = soundSamples;
+                    waitSamples = 0;
+                    transitionGain = 0.0f;
+                }
             } else if (command.type == CommandType::Unmute) {
                 muted = false;
+                mutePending = false;
             } else if (command.type == CommandType::Sound) {
                 targetTimbre = command.timbre;
                 targetLevel = command.level;
-            } else if (!muted) {
-                frequency = command.frequencyHz;
-                waitSamples = command.type == CommandType::Remote ? sampleRate / 4 : 0;
-                position = 0;
-                phase = 0.0f;
+            } else if (!muted && !mutePending) {
+                int nextWaitSamples = command.type == CommandType::Remote ? sampleRate / 4 : 0;
+                if (waitSamples == 0 && position < soundSamples && transitionGain > 0.0f) {
+                    pendingFrequency = command.frequencyHz;
+                    pendingWaitSamples = nextWaitSamples;
+                    restartPending = true;
+                } else {
+                    frequency = command.frequencyHz;
+                    waitSamples = nextWaitSamples;
+                    position = 0;
+                    phase = 0.0f;
+                    transitionGain = 1.0f;
+                }
             }
         }
 
         for (int i = 0; i < blockSize; ++i) {
             timbre += (targetTimbre - timbre) * 0.001f;
             level += (targetLevel - level) * 0.001f;
+            if (restartPending || mutePending) {
+                transitionGain = transitionGain <= transitionGainStep
+                    ? 0.0f : transitionGain - transitionGainStep;
+            } else if (transitionGain < 1.0f) {
+                transitionGain = transitionGain + transitionGainStep >= 1.0f
+                    ? 1.0f : transitionGain + transitionGainStep;
+            }
+            if (transitionGain == 0.0f) {
+                if (restartPending) {
+                    frequency = pendingFrequency;
+                    waitSamples = pendingWaitSamples;
+                    position = 0;
+                    phase = 0.0f;
+                    restartPending = false;
+                    transitionGain = 1.0f;
+                } else if (mutePending) {
+                    muted = true;
+                    mutePending = false;
+                    position = soundSamples;
+                    waitSamples = 0;
+                }
+            }
+
             float value = 0.0f;
             if (waitSamples > 0) {
                 --waitSamples;
             } else if (!muted && position < soundSamples) {
                 float fadeIn = min(1.0f, static_cast<float>(position) / fadeSamples);
                 float fadeOut = min(1.0f, static_cast<float>(soundSamples - 1 - position) / fadeSamples);
-                value = synthSample(phase, timbre) * outputLevel * level * min(fadeIn, fadeOut);
+                value = synthSample(phase, timbre) * outputLevel * level *
+                        min(fadeIn, fadeOut) * transitionGain;
                 phase += 2.0f * PI * frequency / sampleRate;
                 if (phase >= 2.0f * PI) phase -= 2.0f * PI;
                 ++position;

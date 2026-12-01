@@ -22,7 +22,7 @@ struct i2s_std_config_t {
     } gpio_cfg;
 };
 #define I2S_CHANNEL_DEFAULT_CONFIG(port, role) i2s_chan_config_t{}
-#define I2S_STD_CLK_DEFAULT_CONFIG(rate) 0
+#define I2S_STD_CLK_DEFAULT_CONFIG(rate) (rate)
 #define I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(width, mode) 0
 
 esp_err_t i2s_new_channel(const i2s_chan_config_t *, i2s_chan_handle_t *, void *);

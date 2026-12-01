@@ -156,6 +156,9 @@ to the whole ring. Sound parameters and LED state reset on reboot. Timbre and
 level are smoothed in the audio task; the normalized three-harmonic synth
 does not exceed the previous fixed digital peak. Actual speaker loudness is
 not calibrated. Peer responses retain their relationship-mode pitches.
+Muting or retriggering an active tone fades it out over approximately 20 ms before
+stopping or starting the latest requested tone. This reduces abrupt digital
+transitions; it does not establish the cause of the reported crackling.
 For a peer trigger, an unavailable acknowledgement can follow local playback
 if the peer broadcast fails. A successful acknowledgement does not confirm
 that peers received or played the event.
@@ -184,4 +187,5 @@ c++ -std=c++11 tests/audio-board/synth_test.cpp firmware/waveshare-esp32-s3-audi
 c++ -std=c++11 -I tests/audio-board/stubs tests/audio-board/led_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/led.cpp -o /tmp/tesi-led-test && /tmp/tesi-led-test
 c++ -std=c++11 tests/audio-board/debounce_test.cpp -o /tmp/tesi-debounce-test && /tmp/tesi-debounce-test
 c++ -std=c++17 -I tests/audio-board/audio-stubs tests/audio-board/audio_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/audio.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-audio-test && /tmp/tesi-audio-test
+c++ -std=c++17 -I tests/audio-board/network-stubs tests/audio-board/network_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/network.cpp -o /tmp/tesi-network-test && /tmp/tesi-network-test
 ```

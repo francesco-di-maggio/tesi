@@ -8,9 +8,22 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test"
+    "dev": "npm start",
+    "build": "NODE_ENV=production node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/ --ext .js,.ts",
+    "format": "prettier --write src/ public/",
+    "test": "node --test",
+    "test:watch": "nodemon --watch src --watch test --ext ts,js --exec 'npm test'"
   },
   "dependencies": {
     "osc-min": "^2.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
   }
 }

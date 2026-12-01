@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <string.h>
 
 namespace {
 constexpr uint16_t port = 42100;
@@ -11,6 +12,34 @@ bool networkReady = false;
 unsigned long lastUdpAttempt = 0;
 unsigned long lastStatus = 0;
 bool configured = false;
+
+bool validMacAddress(const char *address) {
+    for (int i = 0; i < 17; ++i) {
+        char value = address[i];
+        if (i % 3 == 2) {
+            if (value != ':') return false;
+        } else if (!((value >= '0' && value <= '9') ||
+                     (value >= 'A' && value <= 'F') ||
+                     (value >= 'a' && value <= 'f'))) {
+            return false;
+        }
+    }
+    return address[17] == '\0';
+}
+}
+
+bool networkIsLocalUnicast(const IPAddress &address) {
+    IPAddress local = WiFi.localIP();
+    IPAddress mask = WiFi.subnetMask();
+    bool network = true;
+    bool broadcast = true;
+    for (int i = 0; i < 4; ++i) {
+        if ((address[i] & mask[i]) != (local[i] & mask[i])) return false;
+        uint8_t host = address[i] & static_cast<uint8_t>(~mask[i]);
+        if (host != 0) network = false;
+        if (host != static_cast<uint8_t>(~mask[i])) broadcast = false;
+    }
+    return !network && !broadcast && address != local;
 }
 
 void networkBegin(const char *ssid, const char *password) {
@@ -29,7 +58,7 @@ void networkBegin(const char *ssid, const char *password) {
 }
 
 bool networkSendPeerEvent() {
-    if (!networkReady) {
+    if (!networkReady || WiFi.status() != WL_CONNECTED) {
         Serial.println("Network unavailable; event not sent");
         return false;
     }
@@ -78,13 +107,24 @@ bool networkPollPeerEvent() {
     int size = udp.parsePacket();
     if (size <= 0) return false;
     char message[24];
-    if (size != 23 || udp.read(message, 23) != 23) {
+    if (size != 23) {
+        udp.flush();
+        Serial.println("Ignoring malformed network event");
+        return false;
+    }
+    if (udp.read(message, 23) != 23) {
+        udp.flush();
         Serial.println("Ignoring malformed network event");
         return false;
     }
     message[23] = '\0';
     if (strncmp(message, "TESI1 ", 6) != 0) {
         Serial.println("Ignoring unknown network event");
+        return false;
+    }
+    IPAddress sender = udp.remoteIP();
+    if (!networkIsLocalUnicast(sender) || !validMacAddress(message + 6)) {
+        Serial.println("Ignoring invalid network event");
         return false;
     }
     if (WiFi.macAddress().equalsIgnoreCase(message + 6)) return false;

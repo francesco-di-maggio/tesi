@@ -1,5 +1,6 @@
 #include "osc_service.h"
 #include "osc_packet.h"
+#include "network.h"
 
 #include <Arduino.h>
 #include <OSCMessage.h>
@@ -30,20 +31,6 @@ unsigned long lastAttempt = 0;
 unsigned long lastReply = 0;
 unsigned long lastControl = 0;
 
-bool localUnicast(const IPAddress &address) {
-    IPAddress local = WiFi.localIP();
-    IPAddress mask = WiFi.subnetMask();
-    bool network = true;
-    bool broadcast = true;
-    for (int i = 0; i < 4; ++i) {
-        if ((address[i] & mask[i]) != (local[i] & mask[i])) return false;
-        uint8_t host = address[i] & static_cast<uint8_t>(~mask[i]);
-        if (host != 0) network = false;
-        if (host != static_cast<uint8_t>(~mask[i])) broadcast = false;
-    }
-    return !network && !broadcast && address != local;
-}
-
 bool sendMessage(const IPAddress &destination, uint16_t port, OSCMessage &message) {
     if (message.hasError() || !udp.beginPacket(destination, port)) {
         Serial.println("OSC message preparation failed");
@@ -59,7 +46,7 @@ void sendStatus(const IPAddress &destination, uint16_t port, Behavior::Mode mode
     String mac = WiFi.macAddress();
     String ip = WiFi.localIP().toString();
     OSCMessage response("/tesi/v3/status");
-    response.add(mac.c_str()).add(ip.c_str()).add("v3-demo-osc4");
+    response.add(mac.c_str()).add(ip.c_str()).add("v3-demo-osc5");
     response.add(static_cast<int32_t>(2));
     response.add(static_cast<int32_t>(WiFi.RSSI()));
     response.add(static_cast<int32_t>(mode));
@@ -180,7 +167,7 @@ bool oscServicePoll(Behavior::Mode mode, bool muted, OscControl &control) {
         return false;
     }
     IPAddress sender = udp.remoteIP();
-    if (!localUnicast(sender) || !validOscPacket(packet, size)) {
+    if (!networkIsLocalUnicast(sender) || !validOscPacket(packet, size)) {
         Serial.println("Ignoring invalid OSC packet");
         return false;
     }
