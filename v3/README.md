@@ -2,8 +2,23 @@
 
 Early C++ experiment for the Waveshare ESP32-S3-AUDIO-Board. The same firmware
 runs on each node: Key1 plays a short local sound and sends an event to other
-nodes on the local network; Key2 toggles local mute. Nodes work locally without
-Wi-Fi.
+nodes on the local network; Key2 toggles local mute. Key3 changes how this node
+responds to other nodes. Nodes work locally without Wi-Fi.
+
+## Relationships
+
+Each node has its own mode, shown by dim white LEDs on the back of the board
+and reset to Echo on boot:
+
+| LEDs | Mode | Response to another node |
+|---|---|---|
+| 1 | Echo | Play the same higher tone after a short delay. |
+| 2 | Accumulate | Play a higher tone whose pitch rises with recent peer events and returns to its starting pitch after four seconds without events. |
+| 3 | Independent | Ignore peer events. |
+
+Key1 still plays locally and sends an event in every mode. Responses are not
+retransmitted, so they cannot trigger a feedback loop. Modes are local to each
+node and are not saved across restarts.
 
 ## Safety
 
@@ -17,7 +32,7 @@ its cause remains unconfirmed.
 The initial build uses Arduino-ESP32 4.0.0, Arduino CLI 1.6.0 and the ESP32S3
 Dev Module. Install `AudioBoard` and `es8311` from
 [void at revision b2df213](https://github.com/francesco-di-maggio/void/tree/b2df213a95632c46caeb7234823c099c601876be/audioboard/libraries),
-and TCA9555 0.4.4. `AudioBoard`'s current library metadata also lists ESPdLib,
+TCA9555 0.4.4, and Adafruit NeoPixel 1.15.6. `AudioBoard`'s current library metadata also lists ESPdLib,
 although its source does not use it.
 
 Board options: QIO 120 MHz, 16 MB flash, OPI PSRAM, USB CDC On Boot enabled.
@@ -45,5 +60,14 @@ or retransmission yet.
 
 Open each board's serial monitor at 115200 baud. Press Key1 on either board:
 it should sound locally and the other should play a higher tone after a short
-delay. Key2 silences that board until pressed again. Disconnect Wi-Fi to check that local sound
-continues. Test loudness gradually; no specific sound pressure level is claimed.
+delay. Change the receiving board to Independent and confirm it no longer
+responds; in Accumulate, press Key1 repeatedly on the sending board and listen
+for pitch changes. Key2 silences that board until pressed again. Disconnect
+Wi-Fi to check that local sound continues. Test loudness gradually; no specific
+sound pressure level is claimed.
+
+The behavior rules can also be checked without hardware:
+
+```sh
+c++ -std=c++11 v3/tests/behavior_test.cpp v3/firmware/tesi-node/src/behavior.cpp -o /tmp/tesi-behavior-test && /tmp/tesi-behavior-test
+```

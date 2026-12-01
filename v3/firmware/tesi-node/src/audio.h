@@ -1,5 +1,5 @@
 #pragma once
 
 bool audioBegin();
-bool audioTrigger(bool remote);
+bool audioTrigger(float frequencyHz, bool remote);
 bool audioSetMuted(bool muted);

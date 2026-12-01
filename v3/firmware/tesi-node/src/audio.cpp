@@ -13,7 +13,11 @@ constexpr int fadeSamples = sampleRate / 50;
 constexpr float outputLevel = 0.05f;
 constexpr int codecVolume = 50;
 
-enum class Command : uint8_t { Local, Remote, Mute, Unmute };
+enum class CommandType : uint8_t { Local, Remote, Mute, Unmute };
+struct Command {
+    CommandType type;
+    float frequencyHz;
+};
 QueueHandle_t commands;
 i2s_chan_handle_t tx;
 
@@ -28,15 +32,15 @@ void audioTask(void *) {
     while (true) {
         Command command;
         while (xQueueReceive(commands, &command, 0) == pdTRUE) {
-            if (command == Command::Mute) {
+            if (command.type == CommandType::Mute) {
                 muted = true;
                 position = soundSamples;
                 waitSamples = 0;
-            } else if (command == Command::Unmute) {
+            } else if (command.type == CommandType::Unmute) {
                 muted = false;
             } else if (!muted) {
-                frequency = command == Command::Local ? 440.0f : 660.0f;
-                waitSamples = command == Command::Remote ? sampleRate / 4 : 0;
+                frequency = command.frequencyHz;
+                waitSamples = command.type == CommandType::Remote ? sampleRate / 4 : 0;
                 position = 0;
                 phase = 0.0f;
             }
@@ -107,12 +111,12 @@ bool audioBegin() {
     return xTaskCreatePinnedToCore(audioTask, "tesi-audio", 4096, nullptr, 5, nullptr, 1) == pdPASS;
 }
 
-bool audioTrigger(bool remote) {
-    Command command = remote ? Command::Remote : Command::Local;
+bool audioTrigger(float frequencyHz, bool remote) {
+    Command command{remote ? CommandType::Remote : CommandType::Local, frequencyHz};
     return xQueueSend(commands, &command, 0) == pdTRUE;
 }
 
 bool audioSetMuted(bool muted) {
-    Command command = muted ? Command::Mute : Command::Unmute;
+    Command command{muted ? CommandType::Mute : CommandType::Unmute, 0.0f};
     return xQueueSend(commands, &command, 0) == pdTRUE;
 }
