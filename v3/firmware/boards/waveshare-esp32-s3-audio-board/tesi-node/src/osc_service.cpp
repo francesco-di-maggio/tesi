@@ -1,5 +1,5 @@
 #include "osc_service.h"
-#include "osc_packet.h"
+#include <tesi/osc_packet.h>
 #include "network.h"
 
 #include <Arduino.h>

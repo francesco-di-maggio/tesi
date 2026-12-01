@@ -1,9 +1,8 @@
 #include <AudioBoard.h>
+#include <TesiCore.h>
 #include <math.h>
 
 #include "src/audio.h"
-#include "src/behavior.h"
-#include "src/debounce.h"
 #include "src/led.h"
 #include "src/network.h"
 #include "src/osc_service.h"

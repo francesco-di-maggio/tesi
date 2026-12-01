@@ -1,4 +1,4 @@
-#include "../../firmware/waveshare-esp32-s3-audio-board/tesi-node/src/osc_packet.h"
+#include <tesi/osc_packet.h>
 
 #include <assert.h>
 

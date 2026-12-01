@@ -1,4 +1,4 @@
-#include "../../firmware/waveshare-esp32-s3-audio-board/tesi-node/src/network.h"
+#include "../tesi-node/src/network.h"
 
 #include <WiFi.h>
 #include <WiFiUdp.h>

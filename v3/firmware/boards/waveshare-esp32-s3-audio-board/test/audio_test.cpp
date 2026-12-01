@@ -1,4 +1,4 @@
-#include "../../firmware/waveshare-esp32-s3-audio-board/tesi-node/src/audio.h"
+#include "../tesi-node/src/audio.h"
 #include <Arduino.h>
 #include <AudioBoard.h>
 #include <driver/i2s_std.h>

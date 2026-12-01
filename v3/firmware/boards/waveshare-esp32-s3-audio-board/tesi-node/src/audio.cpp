@@ -1,5 +1,5 @@
 #include "audio.h"
-#include "synth.h"
+#include <tesi/synth.h>
 
 #include <Arduino.h>
 #include <AudioBoard.h>

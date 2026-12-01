@@ -1,4 +1,4 @@
-#include "../../firmware/waveshare-esp32-s3-audio-board/tesi-node/src/debounce.h"
+#include <tesi/debounce.h>
 #include <assert.h>
 #include <stdint.h>
 

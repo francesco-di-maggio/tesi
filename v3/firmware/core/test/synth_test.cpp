@@ -1,4 +1,4 @@
-#include "../../firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.h"
+#include <tesi/synth.h>
 
 #include <assert.h>
 #include <math.h>

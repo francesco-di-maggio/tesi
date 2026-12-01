@@ -1,6 +1,6 @@
 #pragma once
 
-#include "behavior.h"
+#include <tesi/behavior.h>
 #include <IPAddress.h>
 #include <stdint.h>
 

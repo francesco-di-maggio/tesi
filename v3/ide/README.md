@@ -1,7 +1,7 @@
 # TESI local workspace
 
 An experimental, optional computer-hosted monitor and controller for the
-[AudioBoard node](../../firmware/waveshare-esp32-s3-audio-board/README.md).
+[AudioBoard node](../firmware/boards/waveshare-esp32-s3-audio-board/README.md).
 The nodes continue to interact without it. It does not control Feather nodes.
 
 The workspace is the monitoring and control layer for a possible future

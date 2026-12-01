@@ -15,7 +15,7 @@ The computer must not become a required coordinator for nodes to interact.
 Keep the sound engine and behavior independent of OSC, so controls can also
 come from buttons, sensors or future interfaces.
 
-TESI V2 already has OSC control in [`arduino/tesi/src/osc.cpp`](../../arduino/tesi/src/osc.cpp)
+TESI V2 already has OSC control in [`arduino/tesi/src/osc.cpp`](../../../../arduino/tesi/src/osc.cpp)
 and Max/Pd work in this repository. Study their address patterns and workflows
 before choosing compatibility or a versioned V3 mapping; do not assume V2
 messages already work with V3.
@@ -81,7 +81,7 @@ Later explore spatial layouts, relationships, mappings, presets and timelines;
 make the system's behavior legible without implying that network measurements
 are physical location.
 
-The existing [`site/`](../../site/) is an Astro documentation website, not a live
+The existing [`site/`](../../../../site/) is an Astro documentation website, not a live
 node controller. Keep it as the public toolkit/research documentation for now;
 the local workspace can complement it. Decide later whether to integrate their
 presentation or replace anything, after prototyping and preserving existing

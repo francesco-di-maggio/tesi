@@ -17,7 +17,7 @@ Documentation: **[francescodimaggio.nl/tesi](https://francescodimaggio.nl/tesi/)
 ## Nodes
 | Board | Sound | Getting started |
 |---|---|---|
-| Waveshare ESP32-S3-AUDIO-Board | On the node; experimental C++ firmware | [Audio-board experiment](v3/firmware/waveshare-esp32-s3-audio-board/README.md) |
+| Waveshare ESP32-S3-AUDIO-Board | On the node; experimental C++ firmware | [Audio-board experiment](v3/firmware/boards/waveshare-esp32-s3-audio-board/README.md) |
 | Custom PCB with Adafruit ESP32 Feather V2 | On a computer using Max | [Feather setup](https://francescodimaggio.nl/tesi/versions/v2/) and [firmware](arduino/README.md) |
 
 The AudioBoard experiment is in development and does not replace the Feather
@@ -25,7 +25,7 @@ workflow. Pure Data on the AudioBoard is being investigated separately. The
 [node history](https://francescodimaggio.nl/tesi/node/) describes earlier iterations.
 
 ## Repository Contents
-* [`v3/`](v3/) – TESI v3 (C++ first): [`firmware/`](v3/firmware/) node firmware experiments, [`software/`](v3/software/) Max and Pd patches and a [local web IDE](v3/software/ide/README.md), and [`tests/`](v3/tests/) host-side tests.
+* [`v3/`](v3/README.md) – TESI v3 (C++ first): node firmware, the OSC protocol, a local web IDE and Max/Pd examples for the AudioBoard experiment.
 * [`arduino/`](arduino/) and [`kicad/`](kicad/) – Feather firmware and PCB design.
 * [`max/`](max/), [`pd/`](pd/), [`oocsi/`](oocsi/) and [`ableton/`](ableton/) – existing patches, server and examples.
 * [`events/`](events/) – material from workshops and conferences.

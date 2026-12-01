@@ -1,4 +1,4 @@
-#include "../../firmware/waveshare-esp32-s3-audio-board/tesi-node/src/led.h"
+#include "../tesi-node/src/led.h"
 
 #include <assert.h>
 #include <stdint.h>
