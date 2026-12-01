@@ -69,6 +69,9 @@ messages are not encrypted. There is no internet control or retransmission yet.
 
 ## OSC monitor
 
+The optional [local web workspace](../../software/web/README.md) discovers and
+controls nodes without requiring Max or Pd.
+
 The OSC interface uses UDP port **42101**, independently of peer
 events. Open either [`tesi-v3-monitor.maxpat`](../../software/max/tesi-v3-monitor.maxpat)
 or [`tesi-v3-monitor.pd`](../../software/pd/tesi-v3-monitor.pd), not both at once:
@@ -116,6 +119,13 @@ command is broadcast. It replies to the requester's IP and chosen port with
 2 unavailable). An audio command is accepted when queued, not when sound is
 confirmed. UDP delivery is not guaranteed. Commands are limited to one every
 20 ms per node; clients should handle timeouts rather than assume success.
+
+For example, `/tesi/v3/mode/set <MAC> 42103 1 1` selects Accumulate:
+`<MAC>` identifies the target, `42103` is the Max reply port, the first `1`
+is the request ID, and the final `1` is the mode. In the Max example, `$1`
+is a placeholder for the selected MAC. The web workspace uses its own reply
+port. `/v3` is this prototype's OSC namespace, not an OSC requirement; removing
+it requires coordinated changes to the firmware and its clients.
 
 | Address | Full types | Additional arguments |
 |---|---|---|

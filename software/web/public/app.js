@@ -1,0 +1,314 @@
+const $ = (id) => document.getElementById(id);
+let state = { nodes: [], interfaces: [], events: [], network: null };
+let connected = false;
+let selected = null;
+let interfaceKey = "";
+let soundKey = "";
+let modeKey = "";
+const positions = new Map();
+const markers = new Map();
+let labels = {};
+try {
+  const saved = JSON.parse(localStorage.getItem("tesi-node-labels") ?? "{}");
+  if (saved && typeof saved === "object" && !Array.isArray(saved)) labels = saved;
+} catch (error) {
+  console.warn("Could not read local node labels:", error);
+}
+
+function message(text, error = false) {
+  $("notice").textContent = text;
+  $("notice").classList.toggle("error", error);
+}
+
+function result(text, error = false) {
+  $("result").textContent = text;
+  $("result").classList.toggle("error", error);
+}
+
+async function post(path, value) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(value)
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`);
+  return data;
+}
+
+function choose(mac) {
+  selected = mac;
+  soundKey = "";
+  modeKey = "";
+  for (const name of ["pitch", "timbre", "level"]) $(name).value = "";
+  $("label").value = typeof labels[mac] === "string" ? labels[mac] : "";
+  result("Node selected. Choose a control.");
+  render();
+}
+
+function renderInterfaces() {
+  const key = JSON.stringify(state.interfaces);
+  if (key === interfaceKey) return;
+  interfaceKey = key;
+  const previous = $("network").value;
+  $("network").replaceChildren(new Option("Choose a network", ""));
+  for (const item of state.interfaces) {
+    $("network").add(new Option(`${item.name} · ${item.address}`, `${item.name}|${item.address}`));
+  }
+  if ([...$("network").options].some((option) => option.value === previous)) $("network").value = previous;
+  else if (state.network) $("network").value = `${state.network.name}|${state.network.address}`;
+}
+
+function nodePosition(mac, index) {
+  if (!positions.has(mac)) {
+    const defaults = [[25, 28], [75, 28], [25, 72], [75, 72]];
+    const [x, y] = defaults[index % defaults.length];
+    positions.set(mac, { x, y });
+  }
+  return positions.get(mac);
+}
+
+function moveMarker(marker, position) {
+  marker.style.left = `${position.x}%`;
+  marker.style.top = `${position.y}%`;
+}
+
+function addMarker(node, index) {
+  const marker = document.createElement("button");
+  marker.type = "button";
+  marker.className = "space-node";
+  marker.dataset.mac = node.mac;
+  marker.title = "Select or drag this node. Arrow keys move it.";
+  moveMarker(marker, nodePosition(node.mac, index));
+  let start = null;
+  let dragged = false;
+  marker.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    start = { x: event.clientX, y: event.clientY };
+    dragged = false;
+    marker.setPointerCapture(event.pointerId);
+  });
+  marker.addEventListener("pointermove", (event) => {
+    if (!start) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) dragged = true;
+    if (!dragged) return;
+    const rect = $("space").getBoundingClientRect();
+    const position = {
+      x: Math.max(8, Math.min(92, (event.clientX - rect.left) / rect.width * 100)),
+      y: Math.max(8, Math.min(92, (event.clientY - rect.top) / rect.height * 100))
+    };
+    positions.set(node.mac, position);
+    moveMarker(marker, position);
+  });
+  marker.addEventListener("pointerup", () => { start = null; });
+  marker.addEventListener("pointercancel", () => { start = null; dragged = false; });
+  marker.addEventListener("click", () => {
+    if (dragged) { dragged = false; return; }
+    choose(node.mac);
+  });
+  marker.addEventListener("keydown", (event) => {
+    const moves = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] };
+    if (!moves[event.key]) return;
+    event.preventDefault();
+    const position = positions.get(node.mac);
+    position.x = Math.max(8, Math.min(92, position.x + moves[event.key][0]));
+    position.y = Math.max(8, Math.min(92, position.y + moves[event.key][1]));
+    moveMarker(marker, position);
+  });
+  $("space").append(marker);
+  markers.set(node.mac, marker);
+}
+
+function renderSpace() {
+  const current = new Set(state.nodes.map((node) => node.mac));
+  for (const [mac, marker] of markers) {
+    if (!current.has(mac)) { marker.remove(); markers.delete(mac); positions.delete(mac); }
+  }
+  state.nodes.forEach((node, index) => {
+    if (!markers.has(node.mac)) addMarker(node, index);
+    const marker = markers.get(node.mac);
+    marker.textContent = labels[node.mac] || node.mac.slice(-8);
+    marker.setAttribute("aria-label", `${node.mac}, ${node.online ? "online" : "not seen"}`);
+    marker.classList.toggle("offline", !node.online);
+    marker.classList.toggle("selected", node.mac === selected);
+  });
+  $("space-empty").hidden = state.nodes.length > 0;
+  $("count").textContent = `${state.nodes.length} ${state.nodes.length === 1 ? "node" : "nodes"}`;
+}
+
+function metric(label, value) {
+  const container = document.createElement("span");
+  container.className = "node-metric";
+  const heading = document.createElement("small");
+  heading.textContent = label;
+  container.append(heading, document.createTextNode(value));
+  return container;
+}
+
+function renderNodes() {
+  const list = $("nodes");
+  list.replaceChildren();
+  if (!state.nodes.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "No nodes discovered yet.";
+    list.append(empty);
+    return;
+  }
+  for (const node of state.nodes) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `node-card${selected === node.mac ? " selected" : ""}`;
+    card.addEventListener("click", () => choose(node.mac));
+    const identity = document.createElement("span");
+    const name = document.createElement("span");
+    name.className = "node-name";
+    const dot = document.createElement("span");
+    dot.className = `status-dot${node.online ? "" : " offline"}`;
+    name.append(dot, document.createTextNode(labels[node.mac] || node.mac));
+    const ip = document.createElement("span");
+    ip.className = "node-detail";
+    ip.textContent = labels[node.mac] ? `${node.mac} · ${node.ip}` : `IP ${node.ip}`;
+    identity.append(name, document.createElement("br"), ip);
+    const age = Math.max(0, Math.floor((Date.now() - node.lastSeen) / 1000));
+    const rtt = node.rttState === "received" ? `${node.rtt} ms` : node.rttState === "timeout" ? "timeout" : "—";
+    card.append(identity, metric("RSSI", `${node.rssi} dBm`), metric("RTT", rtt),
+      metric(node.online ? "LAST SEEN" : "NOT SEEN", `${age} s`));
+    list.append(card);
+  }
+}
+
+function renderControls() {
+  const node = state.nodes.find((entry) => entry.mac === selected);
+  $("controls").disabled = !connected || !node?.online;
+  if (!node) {
+    $("selected").textContent = "Select a node in the overview.";
+    return;
+  }
+  const modes = ["Echo", "Accumulate", "Independent"];
+  $("selected").textContent = `${node.mac} · ${node.ip} · ${node.online ? "online" : "not seen"}\n${modes[node.mode] ?? "unknown mode"} · ${node.muted ? "muted" : "unmuted"} · events ${node.eventsStatus}\n${node.firmware} · protocol ${node.protocol} · uptime ${node.uptime} s`;
+  const currentMode = `${node.mac}:${node.mode}`;
+  if (currentMode !== modeKey && document.activeElement !== $("mode")) {
+    $("mode").value = String(node.mode);
+    modeKey = currentMode;
+  }
+  const key = JSON.stringify([node.mac, node.sound]);
+  if (key !== soundKey) {
+    for (const name of ["pitch", "timbre", "level"]) {
+      if (document.activeElement !== $(name)) {
+        $(name).value = node.sound ? String(Math.round(node.sound[name] * 1000) / 1000) : "";
+      }
+    }
+    soundKey = key;
+  }
+}
+
+function renderEvents() {
+  const list = $("events");
+  list.replaceChildren();
+  if (!state.events.length) {
+    const item = document.createElement("li");
+    item.className = "empty";
+    item.textContent = "Button presses and command results appear here.";
+    list.append(item);
+    return;
+  }
+  for (const event of state.events) {
+    const item = document.createElement("li");
+    const time = document.createElement("time");
+    time.textContent = new Date(event.time).toLocaleTimeString();
+    item.append(time, document.createTextNode(event.message));
+    list.append(item);
+  }
+}
+
+function render() {
+  renderInterfaces();
+  renderSpace();
+  renderNodes();
+  renderControls();
+  renderEvents();
+}
+
+$("connect").addEventListener("click", async () => {
+  const [name, address] = $("network").value.split("|");
+  if (!name || !address) return message("Choose a network interface first.", true);
+  $("connect").disabled = true;
+  message("Connecting to the selected network…");
+  try {
+    await post("/api/network", { name, address });
+    selected = null;
+    soundKey = "";
+    modeKey = "";
+    message("Discovering nodes on the selected network…");
+  } catch (error) {
+    message(error.message, true);
+  } finally {
+    $("connect").disabled = false;
+  }
+});
+
+$("save-label").addEventListener("click", () => {
+  if (!selected) return;
+  const label = $("label").value.trim();
+  if (label) labels[selected] = label;
+  else delete labels[selected];
+  try {
+    localStorage.setItem("tesi-node-labels", JSON.stringify(labels));
+    result("Label saved in this browser.");
+  } catch (error) {
+    result(`Could not save label: ${error.message}`, true);
+  }
+  render();
+});
+
+document.querySelectorAll("[data-action]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    const action = button.dataset.action;
+    let value;
+    if (action === "mode") value = Number($("mode").value);
+    if (action === "mute") value = Number(button.dataset.value);
+    if (action === "led") {
+      if (!$("brightness").reportValidity()) return;
+      const color = $("color").value;
+      value = [Number($("led-index").value), ...[1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16)), Number($("brightness").value)];
+    }
+    if (["pitch", "timbre", "level"].includes(action)) {
+      const input = $(action);
+      if (!input.value || !input.reportValidity()) return result(`Enter a valid ${action} value.`, true);
+      value = Number(input.value);
+    }
+    const mac = selected;
+    button.disabled = true;
+    result(`Sending ${action}…`);
+    try {
+      await post("/api/command", { mac, command: action, value });
+      if (selected === mac) result(`${action}: accepted by ${mac}.`);
+    } catch (error) {
+      if (selected === mac) result(`${action}: ${error.message}`, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+});
+
+const stream = new EventSource("/api/events");
+stream.onopen = () => {
+  connected = true;
+  $("connection").textContent = "Workspace connected";
+  $("connection").className = "connection online";
+  render();
+};
+stream.onerror = () => {
+  connected = false;
+  $("connection").textContent = "Workspace disconnected";
+  $("connection").className = "connection error";
+  message("Connection to the workspace was lost. Reconnecting…", true);
+  render();
+};
+stream.onmessage = (event) => {
+  state = JSON.parse(event.data);
+  if (state.error) message(state.error, true);
+  else if (state.network) message(`Monitoring ${state.network.name} · ${state.network.address} · broadcast ${state.network.broadcast}`);
+  render();
+};

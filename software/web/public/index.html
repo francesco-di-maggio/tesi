@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>TESI · Workspace</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/"> <span class="mark" aria-hidden="true">◉</span> TESI <span class="subbrand">/ WORKSPACE</span></a>
+    <span id="connection" class="connection">Connecting to workspace…</span>
+  </header>
+  <main>
+    <section class="intro">
+      <div>
+        <p class="eyebrow">LOCAL WORKSPACE · EXPERIMENTAL</p>
+        <h1>Sounding things.</h1>
+        <p>Discover, listen to and shape your nodes on a trusted local network.</p>
+      </div>
+      <div class="network-picker">
+        <label for="network">Network interface</label>
+        <div class="inline">
+          <select id="network"><option value="">Choose a network</option></select>
+          <button id="connect" type="button">Connect</button>
+        </div>
+        <small>Choose the interface connected to your TESI router.</small>
+      </div>
+    </section>
+
+    <div id="notice" class="notice" role="status" aria-live="polite">Select a network to discover nodes.</div>
+    <div class="layout">
+      <div class="overview">
+        <section class="panel space-panel">
+          <div class="section-head">
+            <div><p class="eyebrow">01 / SPACE</p><h2>Node overview</h2></div>
+            <span id="count" class="badge">0 nodes</span>
+          </div>
+          <p class="explanation">Drag nodes to arrange them. Positions are manual, reset on reload and do not measure location or peer links.</p>
+          <div id="space" class="space" aria-label="Manual node arrangement">
+            <div class="space-origin" aria-hidden="true"><span>TESI</span></div>
+            <p id="space-empty" class="space-empty">Discovered nodes appear here.</p>
+          </div>
+          <p class="caption">Monitoring only · Peer topology is not available in the current firmware</p>
+        </section>
+
+        <section class="panel">
+          <div class="section-head">
+            <div><p class="eyebrow">02 / NODES</p><h2>Live status</h2></div>
+          </div>
+          <div id="nodes" class="node-list"><p class="empty">No nodes discovered yet.</p></div>
+          <p class="caption">RSSI is the node’s link to its access point, not distance. RTT is a request/reply measurement.</p>
+        </section>
+
+        <section class="panel">
+          <div class="section-head">
+            <div><p class="eyebrow">03 / ACTIVITY</p><h2>Events</h2></div>
+          </div>
+          <ol id="events" class="events"><li class="empty">Button presses and command results appear here.</li></ol>
+        </section>
+      </div>
+
+      <aside class="panel controls">
+        <p class="eyebrow">04 / CONTROL</p>
+        <h2>Selected node</h2>
+        <p id="selected" class="selected">Select a node in the overview.</p>
+        <p class="caption">Commands are sent to one node. An acknowledgement does not confirm audible output.</p>
+        <fieldset id="controls" disabled>
+          <section class="control-group">
+            <h3>Identity</h3>
+            <label for="label">Label in this browser</label>
+            <div class="inline">
+              <input id="label" type="text" maxlength="32" placeholder="e.g. Board 5">
+              <button type="button" id="save-label">Save label</button>
+            </div>
+            <p class="caption">Labels are stored only in this browser, not on the board.</p>
+          </section>
+          <section class="control-group">
+            <h3>Behavior</h3>
+            <label for="mode">Relationship mode</label>
+            <div class="inline">
+              <select id="mode">
+                <option value="0">Echo</option>
+                <option value="1">Accumulate</option>
+                <option value="2">Independent</option>
+              </select>
+              <button type="button" data-action="mode">Set mode</button>
+            </div>
+            <div class="inline actions">
+              <button type="button" data-action="mute" data-value="1">Mute</button>
+              <button type="button" data-action="mute" data-value="0">Unmute</button>
+            </div>
+          </section>
+          <section class="control-group">
+            <h3>LED ring</h3>
+            <p class="caption">Manual color overrides the mode indicator.</p>
+            <div class="led-fields">
+              <label>Color <input id="color" type="color" value="#ff4f1a"></label>
+              <label>Brightness <input id="brightness" type="number" min="0" max="32" step="1" value="8" required></label>
+              <label>LED <select id="led-index"><option value="-1">All</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+            </div>
+            <div class="inline actions">
+              <button type="button" data-action="led">Set color</button>
+              <button type="button" data-action="led-follow">Follow mode</button>
+            </div>
+            <p class="caption">LED color and brightness cannot currently be read back.</p>
+          </section>
+          <section class="control-group">
+            <h3>Sound</h3>
+            <p class="caption">Start quietly. Physical loudness is not calibrated; a startup burst has been heard.</p>
+            <div class="sound-row"><label for="pitch">Pitch · Hz</label><input id="pitch" type="number" min="80" max="2000" step="1" placeholder="—"><button type="button" data-action="pitch">Set</button></div>
+            <div class="sound-row"><label for="timbre">Timbre · 0–1</label><input id="timbre" type="number" min="0" max="1" step="0.05" placeholder="—"><button type="button" data-action="timbre">Set</button></div>
+            <div class="sound-row"><label for="level">Level · 0–1</label><input id="level" type="number" min="0" max="1" step="0.05" placeholder="—"><button type="button" data-action="level">Set</button></div>
+            <div class="inline actions">
+              <button type="button" data-action="trigger" class="primary">Play local sound</button>
+              <button type="button" data-action="sound-get">Read sound settings</button>
+            </div>
+          </section>
+        </fieldset>
+        <p id="result" class="result" role="status" aria-live="polite">Select an online node to control it.</p>
+        <p class="caption">Button presses are subscribed automatically and displayed in Activity. Microphone, battery and recording are not yet supported.</p>
+      </aside>
+    </div>
+  </main>
+  <footer>TESI · Local OSC workspace · Use only on a trusted private network</footer>
+</body>
+</html>

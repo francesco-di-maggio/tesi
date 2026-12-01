@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import dgram from "node:dgram";
+import { Bridge } from "../src/bridge.js";
+import { decode, encode } from "../src/protocol.js";
+
+const mac = "AA:BB:CC:DD:EE:FF";
+const i = (value) => ({ type: "integer", value });
+const f = (value) => ({ type: "float", value });
+const s = (value) => ({ type: "string", value });
+
+async function waitFor(predicate, timeout = 3000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error("Timed out waiting for expected state");
+}
+
+test("discovers, subscribes, reads sound, measures RTT and correlates commands", async (t) => {
+  const board = dgram.createSocket("udp4");
+  await new Promise((resolve) => board.bind(0, "127.0.0.1", resolve));
+  const bridge = new Bridge({ nodePort: board.address().port, replyPort: 0 });
+  t.after(() => { bridge.close(); board.close(); });
+  const received = [];
+  let dropSound = false;
+  board.on("message", (data, remote) => {
+    const packet = decode(data);
+    const values = packet.args.map((arg) => arg.value);
+    received.push(packet);
+    const send = (address, args) => board.send(encode(address, args), remote.port, remote.address);
+    if (packet.address === "/tesi/v3/discover") {
+      send("/tesi/v3/status", [s(mac), s("127.0.0.1"), s("test"), i(1), i(-55), i(0), i(0), i(10)]);
+    } else if (packet.address === "/tesi/v3/ping") {
+      send("/tesi/v3/pong", [s(mac), i(values[1])]);
+    } else {
+      if (packet.address === "/tesi/v3/sound/get") {
+        send("/tesi/v3/ack", [s(mac), i(values[2]), i(0)]);
+        if (!dropSound) setTimeout(() => send("/tesi/v3/sound", [s(mac), i(values[2]), f(440), f(0.5), f(0.2)]), 20);
+        return;
+      }
+      if (packet.address === "/tesi/v3/mode/set") {
+        send("/tesi/v3/ack", [s(mac), i(values[2]), i(1)]);
+        return;
+      }
+      send("/tesi/v3/ack", [s(mac), i(values[2]), i(0)]);
+    }
+  });
+  await bridge.connect({ name: "test", address: "127.0.0.1", broadcast: "127.0.0.1" });
+  await waitFor(() => {
+    const node = bridge.snapshot().nodes[0];
+    return node?.sound && node.eventsStatus === "subscribed" && node.rttState === "received";
+  });
+  const node = bridge.snapshot().nodes[0];
+  assert.equal(node.mac, mac);
+  assert.equal(node.rssi, -55);
+  assert.equal(node.sound.pitch, 440);
+  assert.ok(node.rtt >= 0);
+  await bridge.command(mac, "pitch", 440);
+  const pitch = received.find((packet) => packet.address === "/tesi/v3/sound/pitch");
+  assert.equal(pitch.args[3].type, "float");
+  assert.equal(pitch.args[3].value, 440);
+  await bridge.command(mac, "led", [-1, 255, 0, 0, 8]);
+  const led = received.find((packet) => packet.address === "/tesi/v3/led/set");
+  assert.deepEqual(led.args.slice(3).map((arg) => arg.value), [-1, 255, 0, 0, 8]);
+  await assert.rejects(bridge.command(mac, "mode", 2), /Node rejected value/);
+  await assert.rejects(bridge.command(mac, "mode", 8), /Invalid command/);
+
+  board.send(encode("/tesi/v3/button", [s(mac), i(3)]), bridge.socket.address().port, "127.0.0.1");
+  await waitFor(() => bridge.snapshot().events.some((event) => event.message.includes("button 3")));
+
+  board.send(encode("/tesi/v3/status", [s(mac), s("127.0.0.1"), s("test"), i(1), i(-55), i(0), i(0), i(1)]),
+    bridge.socket.address().port, "127.0.0.1");
+  await waitFor(() => received.filter((packet) => packet.address === "/tesi/v3/events/subscribe").length === 2);
+  await waitFor(() => received.filter((packet) => packet.address === "/tesi/v3/sound/get").length === 2);
+  await waitFor(() => bridge.snapshot().nodes[0].sound !== null);
+  dropSound = true;
+  await assert.rejects(bridge.command(mac, "sound-get"), /No complete reply/);
+});

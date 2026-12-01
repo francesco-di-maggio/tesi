@@ -26,7 +26,7 @@ workflow. Pure Data on the AudioBoard is being investigated separately. The
 
 ## Repository Contents
 * [`firmware/`](firmware/) – new node firmware experiments.
-* [`software/`](software/) – Max and Pd patches for the AudioBoard experiment.
+* [`software/`](software/) – Max and Pd patches and a [local web workspace](software/web/README.md) for the AudioBoard experiment.
 * [`tests/`](tests/) – host-side tests for the AudioBoard experiment.
 * [`arduino/`](arduino/) and [`kicad/`](kicad/) – Feather firmware and PCB design.
 * [`max/`](max/), [`pd/`](pd/), [`oocsi/`](oocsi/) and [`ableton/`](ableton/) – existing patches, server and examples.
