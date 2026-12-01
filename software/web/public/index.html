@@ -10,15 +10,15 @@
 </head>
 <body>
   <header>
-    <a class="brand" href="/"> <span class="mark" aria-hidden="true">◉</span> TESI <span class="subbrand">/ WORKSPACE</span></a>
+    <a class="brand" href="/">TESI <span class="subbrand">/ WORKSPACE</span></a>
     <span id="connection" class="connection">Connecting to workspace…</span>
   </header>
   <main>
     <section class="intro">
       <div>
-        <p class="eyebrow">LOCAL WORKSPACE · EXPERIMENTAL</p>
-        <h1>Sounding things.</h1>
-        <p>Discover, listen to and shape your nodes on a trusted local network.</p>
+        <p class="eyebrow">LOCAL · EXPERIMENTAL</p>
+        <h1>Workspace</h1>
+        <p>Monitor and control TESI nodes on a local network.</p>
       </div>
       <div class="network-picker">
         <label for="network">Network interface</label>
@@ -35,20 +35,18 @@
       <div class="overview">
         <section class="panel space-panel">
           <div class="section-head">
-            <div><p class="eyebrow">01 / SPACE</p><h2>Node overview</h2></div>
+            <h2>Overview</h2>
             <span id="count" class="badge">0 nodes</span>
           </div>
-          <p class="explanation">Drag nodes to arrange them. Positions are manual, reset on reload and do not measure location or peer links.</p>
+          <p class="explanation">Drag nodes to arrange them. Positions are manual and reset on reload; they do not represent location or peer links.</p>
           <div id="space" class="space" aria-label="Manual node arrangement">
-            <div class="space-origin" aria-hidden="true"><span>TESI</span></div>
             <p id="space-empty" class="space-empty">Discovered nodes appear here.</p>
           </div>
-          <p class="caption">Monitoring only · Peer topology is not available in the current firmware</p>
         </section>
 
         <section class="panel">
           <div class="section-head">
-            <div><p class="eyebrow">02 / NODES</p><h2>Live status</h2></div>
+            <h2>Nodes</h2>
           </div>
           <div id="nodes" class="node-list"><p class="empty">No nodes discovered yet.</p></div>
           <p class="caption">RSSI is the node’s link to its access point, not distance. RTT is a request/reply measurement.</p>
@@ -56,14 +54,13 @@
 
         <section class="panel">
           <div class="section-head">
-            <div><p class="eyebrow">03 / ACTIVITY</p><h2>Events</h2></div>
+            <h2>Activity</h2>
           </div>
           <ol id="events" class="events"><li class="empty">Button presses and command results appear here.</li></ol>
         </section>
       </div>
 
       <aside class="panel controls">
-        <p class="eyebrow">04 / CONTROL</p>
         <h2>Selected node</h2>
         <p id="selected" class="selected">Select a node in the overview.</p>
         <p class="caption">Commands are sent to one node. An acknowledgement does not confirm audible output.</p>
@@ -120,7 +117,7 @@
           </section>
         </fieldset>
         <p id="result" class="result" role="status" aria-live="polite">Select an online node to control it.</p>
-        <p class="caption">Button presses are subscribed automatically and displayed in Activity. Microphone, battery and recording are not yet supported.</p>
+        <p class="caption">Button presses appear in Activity. Microphone, battery and recording are not yet supported.</p>
       </aside>
     </div>
   </main>

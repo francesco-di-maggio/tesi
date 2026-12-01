@@ -36,6 +36,13 @@ workflow. Pure Data on the AudioBoard is being investigated separately. The
 The layout is being migrated incrementally; existing Feather paths stay in
 place until their documentation and workflows can be moved together.
 
+## Versions and releases
+The repository is organized by function rather than by TESI generation.
+`main` is the published baseline; the experimental AudioBoard workspace and
+firmware are developed on `dev`. Use release tags for fixed snapshots. The
+[node history](https://francescodimaggio.nl/tesi/node/) and version pages
+document hardware iterations rather than separate copies of the toolkit.
+
 ## Get Started
 Choose a node above. The audio-board README includes its build instructions,
 OSC controls, safety notes and current limitations. The Feather setup covers
