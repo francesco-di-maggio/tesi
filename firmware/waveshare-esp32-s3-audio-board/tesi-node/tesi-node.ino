@@ -108,7 +108,7 @@ void setup() {
         Serial.println("Audio initialization failed");
         while (true) delay(1000);
     }
-    Serial.println("TESI node: Key1 sound, Key2 mute, Key3 mode. Starts silent.");
+    Serial.println("TESI node: Key1 sound, Key2 mute, Key3 mode. Digital output starts at silence.");
     networkBegin(WIFI_SSID, WIFI_PASSWORD);
 }
 

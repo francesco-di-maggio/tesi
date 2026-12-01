@@ -33,7 +33,8 @@ node and are not saved across restarts.
 
 ## Safety
 
-The firmware starts silent and uses a low fixed digital level and codec volume.
+The firmware generates digital silence until an event and uses a low fixed
+digital level and codec volume. This does not guarantee acoustic silence.
 Actual loudness depends on the speaker and enclosure. Keep speakers away from
 ears and test gradually. A startup burst has been heard on both test boards;
 its cause remains unconfirmed. Low-level crackling has also been reported;
