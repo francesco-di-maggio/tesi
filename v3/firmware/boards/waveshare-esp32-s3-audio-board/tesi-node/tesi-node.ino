@@ -25,8 +25,17 @@ Debounce key1Debounce(debounceMs);
 Debounce key2Debounce(debounceMs);
 Debounce key3Debounce(debounceMs);
 
-void play(float frequencyHz, bool remote) {
-    if (!audioTrigger(frequencyHz, remote)) Serial.println("Audio unavailable or command queue full; event dropped");
+constexpr uint8_t playButton = 0;
+constexpr uint8_t playPeer = 1;
+constexpr uint8_t playCommand = 2;
+uint32_t announcedLedRevision = 0;
+
+void play(float frequencyHz, uint8_t source) {
+    if (!audioTrigger(frequencyHz, source == playPeer)) {
+        Serial.println("Audio unavailable or command queue full; event dropped");
+        return;
+    }
+    oscServicePlayed(frequencyHz, source, muted);
 }
 
 void showMode() {
@@ -87,13 +96,20 @@ OscResult applyControl(const OscControl &control) {
         return OscResult::Applied;
     }
     case OscControlType::Trigger:
-        return audioTrigger(localPitch, false) ? OscResult::Applied : OscResult::Unavailable;
+        if (!audioTrigger(localPitch, false)) return OscResult::Unavailable;
+        oscServicePlayed(localPitch, playCommand, muted);
+        return OscResult::Applied;
     case OscControlType::PeerTrigger:
         if (!audioTrigger(localPitch, false)) return OscResult::Unavailable;
+        oscServicePlayed(localPitch, playCommand, muted);
         return networkSendPeerEvent() ? OscResult::Applied : OscResult::Unavailable;
     case OscControlType::SoundGet:
         return oscServiceSoundState(control, localPitch, soundTimbre, soundLevel)
             ? OscResult::Applied : OscResult::Unavailable;
+    case OscControlType::LedGet:
+        return oscServiceLedState(control, ledState()) ? OscResult::Applied : OscResult::Unavailable;
+    case OscControlType::HealthGet:
+        return oscServiceHealth(control) ? OscResult::Applied : OscResult::Unavailable;
     }
     return OscResult::InvalidValue;
 }
@@ -103,6 +119,7 @@ void setup() {
     Serial.begin(115200);
     ledBegin();
     showMode();
+    announcedLedRevision = ledRevision();
     if (!audioBegin()) {
         Serial.println("Audio initialization failed");
         while (true) delay(1000);
@@ -117,16 +134,17 @@ void loop() {
         oscServiceReply(control, applyControl(control));
     }
     if (networkPollPeerEvent()) {
+        oscServicePeerReceived(networkLastPeerMac());
         float frequencyHz;
         if (behavior.onPeerEvent(static_cast<uint32_t>(millis()), frequencyHz)) {
             Serial.printf("Response: %.0f Hz\n", frequencyHz);
-            play(frequencyHz, true);
+            play(frequencyHz, playPeer);
         }
     }
     if (AudioBoard.keyPressed(1) && key1Debounce.accept(millis())) {
         oscServiceButtonPressed(1);
         Serial.println("Local event");
-        play(localPitch, false);
+        play(localPitch, playButton);
         networkSendPeerEvent();
     }
     if (AudioBoard.keyPressed(2) && key2Debounce.accept(millis())) {
@@ -139,6 +157,10 @@ void loop() {
         oscServiceButtonPressed(3);
         behavior.nextMode();
         showMode();
+    }
+    if (ledRevision() != announcedLedRevision) {
+        announcedLedRevision = ledRevision();
+        oscServiceLedChanged(ledState());
     }
     delay(5);
 }

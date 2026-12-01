@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <ctype.h>
 #include <string.h>
 
 namespace {
@@ -12,6 +13,7 @@ bool networkReady = false;
 unsigned long lastUdpAttempt = 0;
 unsigned long lastStatus = 0;
 bool configured = false;
+char lastPeerMac[18] = {};
 
 bool validMacAddress(const char *address) {
     for (int i = 0; i < 17; ++i) {
@@ -128,6 +130,14 @@ bool networkPollPeerEvent() {
         return false;
     }
     if (WiFi.macAddress().equalsIgnoreCase(message + 6)) return false;
+    for (int i = 0; i < 17; ++i) {
+        lastPeerMac[i] = static_cast<char>(toupper(static_cast<unsigned char>(message[6 + i])));
+    }
+    lastPeerMac[17] = '\0';
     Serial.printf("Remote event from %s\n", message + 6);
     return true;
+}
+
+const char *networkLastPeerMac() {
+    return lastPeerMac;
 }

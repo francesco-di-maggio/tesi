@@ -10,7 +10,7 @@ NODE_SRC := $(BOARD)/tesi-node/src
 BOARD_TEST := $(BOARD)/test
 CPPFLAGS := -I $(CORE)/src
 
-CORE_TESTS := behavior debounce osc_packet osc_vectors synth
+CORE_TESTS := behavior debounce hex osc_packet osc_vectors synth
 BOARD_TESTS := led audio network
 TESTS := $(CORE_TESTS) $(BOARD_TESTS)
 VECTORS := ../protocol/vectors/osc-udp.tsv
@@ -31,6 +31,10 @@ $(OUT)/behavior: $(CORE)/test/behavior_test.cpp $(CORE_SRC)/behavior.cpp
 	$(CXX) -std=c++11 $(CPPFLAGS) $^ -o $@
 
 $(OUT)/debounce: $(CORE)/test/debounce_test.cpp
+	@mkdir -p $(OUT)
+	$(CXX) -std=c++11 $(CPPFLAGS) $^ -o $@
+
+$(OUT)/hex: $(CORE)/test/hex_test.cpp $(CORE_SRC)/hex.cpp
 	@mkdir -p $(OUT)
 	$(CXX) -std=c++11 $(CPPFLAGS) $^ -o $@
 

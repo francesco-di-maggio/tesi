@@ -46,6 +46,10 @@ export function control(command, value) {
       return ["/tesi/v3/peer/trigger", []];
     case "sound-get":
       return ["/tesi/v3/sound/get", []];
+    case "led-get":
+      return ["/tesi/v3/led/get", []];
+    case "health-get":
+      return ["/tesi/v3/health/get", []];
     case "subscribe":
       if (integer(value, 0, 1)) return ["/tesi/v3/events/subscribe", [{ type: "integer", value }]];
       break;

@@ -9,7 +9,9 @@ both check are in [`vectors/osc-udp.tsv`](vectors/osc-udp.tsv).
 This is a deliberately small, provisional OSC 1.0 subset, not V2-compatible.
 `/v3` is this prototype's OSC namespace, not an OSC requirement; removing it
 requires coordinated changes to the firmware and its clients. The status message
-reports the protocol version (currently 2); `peer/trigger` requires version 2.
+reports the protocol version (currently 3). `peer/trigger` requires version 2;
+`led/get`, `health/get` and the messages under
+[State and events](#state-and-events-protocol-3) require version 3.
 
 OSC is unauthenticated and unencrypted. Use only a trusted private network.
 
@@ -73,6 +75,8 @@ ID, and the final `1` is the mode.
 | `/tesi/v3/sound/trigger` | `sii` | Play the local pitch without sending a peer event; respects mute. |
 | `/tesi/v3/peer/trigger` | `sii` | Play the local pitch and send a peer event, as Key1 does (protocol 2). |
 | `/tesi/v3/sound/get` | `sii` | Also returns `/tesi/v3/sound` `sifff`: MAC, request ID, pitch, timbre and level. |
+| `/tesi/v3/led/get` | `sii` | Also sends `/tesi/v3/led` to the requester (protocol 3). |
+| `/tesi/v3/health/get` | `sii` | Also sends `/tesi/v3/health` to the requester (protocol 3). |
 | `/tesi/v3/events/subscribe` | `siii` | 1 subscribes or renews; 0 unsubscribes. |
 
 Use OSC floats for pitch, timbre and level (for example `0.5`, not `0`).
@@ -95,3 +99,15 @@ An event subscription lasts 30 seconds and is cleared on disconnect; renew it
 before expiry. Each node supports up to four requester-IP/port pairs. Accepted
 button presses produce `/tesi/v3/button` `si`: MAC and button number 1–3.
 Release events and microphone monitoring/recording are not implemented.
+
+## State and events (protocol 3)
+
+Nodes with protocol 3 send these messages. Each row says when and to whom.
+The event messages (`led`, `play`, `peer`) go to event subscribers.
+
+| Address | Types | Meaning |
+|---|---|---|
+| `/tesi/v3/led` | `siis` | MAC, manual (0 the LEDs show the mode indicator, 1 a manual color is set), global brightness 0–32, and the colors of LEDs 0–6 as 42 lowercase hex digits (`rrggbb` each). Sent to subscribers whenever the LED state changes, and to the requester of `led/get`. |
+| `/tesi/v3/health` | `siiif` | MAC, free heap in bytes, lowest free heap since boot in bytes, Wi-Fi channel, chip temperature in °C. The temperature is the chip's internal sensor, not ambient. Sent only to the requester of `health/get`. |
+| `/tesi/v3/play` | `sfii` | MAC, frequency in Hz, source (0 button, 1 peer response, 2 command), muted (0 or 1). Sent when a tone is queued for playback. A muted node queues the tone but does not sound it, and a peer response sounds after a short delay. |
+| `/tesi/v3/peer` | `ss` | MAC, sender MAC. Sent when the node accepts a [peer event](peer-udp.md), before any response. |

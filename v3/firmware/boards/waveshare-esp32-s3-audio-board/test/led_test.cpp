@@ -27,4 +27,33 @@ int main() {
     ledFollowMode();
     assert(ledSet(2, 3, 4, 5, 8));
     assert(testPixels[0] == 0 && testPixels[2] == 0x030405 && testPixels[3] == 0);
+
+    ledFollowMode();
+    ledShowMode(2);
+    LedState following = ledState();
+    assert(!following.manual && following.brightness == 8);
+    assert(following.colors[0][0] == 255 && following.colors[1][2] == 255);
+    assert(following.colors[2][0] == 0 && following.colors[6][1] == 0);
+
+    uint32_t revision = ledRevision();
+    ledShowMode(2);
+    assert(ledRevision() == revision);
+    ledShowMode(3);
+    assert(ledRevision() != revision);
+
+    revision = ledRevision();
+    assert(!ledSet(7, 0, 0, 0, 8));
+    assert(ledRevision() == revision);
+    assert(ledSet(3, 1, 2, 3, 20));
+    assert(ledRevision() != revision);
+    LedState manual = ledState();
+    assert(manual.manual && manual.brightness == 20);
+    assert(manual.colors[3][0] == 1 && manual.colors[3][1] == 2 && manual.colors[3][2] == 3);
+    assert(manual.colors[0][0] == 0 && manual.colors[2][2] == 0);
+
+    revision = ledRevision();
+    ledShowMode(1);
+    assert(ledRevision() == revision && ledState().manual);
+    ledFollowMode();
+    assert(ledRevision() != revision && !ledState().manual && ledState().colors[1][0] == 0);
 }

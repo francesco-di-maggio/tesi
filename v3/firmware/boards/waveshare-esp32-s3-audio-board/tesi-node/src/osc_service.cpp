@@ -1,4 +1,5 @@
 #include "osc_service.h"
+#include <tesi/hex.h>
 #include <tesi/osc_packet.h>
 #include "network.h"
 
@@ -42,12 +43,38 @@ bool sendMessage(const IPAddress &destination, uint16_t port, OSCMessage &messag
     return sent && !message.hasError();
 }
 
+// Calls send for each active subscriber and drops expired subscriptions.
+template <typename Send>
+void forEachSubscriber(Send send) {
+    if (!ready || WiFi.status() != WL_CONNECTED) return;
+    unsigned long now = millis();
+    for (Subscriber &subscriber : subscribers) {
+        if (!subscriber.active) continue;
+        if (now - subscriber.renewed >= subscriptionMs) {
+            subscriber.active = false;
+            continue;
+        }
+        send(subscriber);
+    }
+}
+
+bool sendLed(const IPAddress &destination, uint16_t port, const LedState &state) {
+    char hex[ledPixelCount * 6 + 1];
+    if (!formatRgbHex(state.colors, ledPixelCount, hex, sizeof(hex))) return false;
+    const char *colors = hex;
+    String mac = WiFi.macAddress();
+    OSCMessage message("/tesi/v3/led");
+    message.add(mac.c_str()).add(static_cast<int32_t>(state.manual)).add(static_cast<int32_t>(state.brightness));
+    message.add(colors);
+    return sendMessage(destination, port, message);
+}
+
 void sendStatus(const IPAddress &destination, uint16_t port, Behavior::Mode mode, bool muted) {
     String mac = WiFi.macAddress();
     String ip = WiFi.localIP().toString();
     OSCMessage response("/tesi/v3/status");
-    response.add(mac.c_str()).add(ip.c_str()).add("v3-demo-osc5");
-    response.add(static_cast<int32_t>(2));
+    response.add(mac.c_str()).add(ip.c_str()).add("v3-demo-osc6");
+    response.add(static_cast<int32_t>(3));
     response.add(static_cast<int32_t>(WiFi.RSSI()));
     response.add(static_cast<int32_t>(mode));
     response.add(static_cast<int32_t>(muted));
@@ -106,6 +133,12 @@ bool parseControl(OSCMessage &message, const IPAddress &sender, OscControl &cont
         types = "sii";
     } else if (strcmp(address, "/tesi/v3/peer/trigger") == 0) {
         control.type = OscControlType::PeerTrigger;
+        types = "sii";
+    } else if (strcmp(address, "/tesi/v3/led/get") == 0) {
+        control.type = OscControlType::LedGet;
+        types = "sii";
+    } else if (strcmp(address, "/tesi/v3/health/get") == 0) {
+        control.type = OscControlType::HealthGet;
         types = "sii";
     } else {
         Serial.println("Ignoring unknown OSC address");
@@ -245,20 +278,12 @@ OscResult oscServiceSubscribe(const OscControl &control) {
 }
 
 void oscServiceButtonPressed(uint8_t button) {
-    if (!ready || WiFi.status() != WL_CONNECTED) return;
-    unsigned long now = millis();
-    for (Subscriber &subscriber : subscribers) {
-        if (!subscriber.active) continue;
-        if (now - subscriber.renewed >= subscriptionMs) {
-            subscriber.active = false;
-            continue;
-        }
-
+    forEachSubscriber([button](const Subscriber &subscriber) {
         String mac = WiFi.macAddress();
         OSCMessage message("/tesi/v3/button");
         message.add(mac.c_str()).add(static_cast<int32_t>(button));
         sendMessage(subscriber.address, subscriber.port, message);
-    }
+    });
 }
 
 bool oscServiceSoundState(const OscControl &control, float pitch, float timbre, float level) {
@@ -266,4 +291,44 @@ bool oscServiceSoundState(const OscControl &control, float pitch, float timbre, 
     OSCMessage response("/tesi/v3/sound");
     response.add(mac.c_str()).add(control.requestId).add(pitch).add(timbre).add(level);
     return sendMessage(control.sender, control.replyPort, response);
+}
+
+bool oscServiceLedState(const OscControl &control, const LedState &state) {
+    return sendLed(control.sender, control.replyPort, state);
+}
+
+bool oscServiceHealth(const OscControl &control) {
+    String mac = WiFi.macAddress();
+    OSCMessage response("/tesi/v3/health");
+    response.add(mac.c_str());
+    response.add(static_cast<int32_t>(ESP.getFreeHeap()));
+    response.add(static_cast<int32_t>(ESP.getMinFreeHeap()));
+    response.add(static_cast<int32_t>(WiFi.channel()));
+    response.add(temperatureRead());
+    return sendMessage(control.sender, control.replyPort, response);
+}
+
+void oscServiceLedChanged(const LedState &state) {
+    forEachSubscriber([&state](const Subscriber &subscriber) {
+        sendLed(subscriber.address, subscriber.port, state);
+    });
+}
+
+void oscServicePlayed(float frequencyHz, uint8_t source, bool muted) {
+    forEachSubscriber([=](const Subscriber &subscriber) {
+        String mac = WiFi.macAddress();
+        OSCMessage message("/tesi/v3/play");
+        message.add(mac.c_str()).add(frequencyHz);
+        message.add(static_cast<int32_t>(source)).add(static_cast<int32_t>(muted));
+        sendMessage(subscriber.address, subscriber.port, message);
+    });
+}
+
+void oscServicePeerReceived(const char *senderMac) {
+    forEachSubscriber([senderMac](const Subscriber &subscriber) {
+        String mac = WiFi.macAddress();
+        OSCMessage message("/tesi/v3/peer");
+        message.add(mac.c_str()).add(senderMac);
+        sendMessage(subscriber.address, subscriber.port, message);
+    });
 }

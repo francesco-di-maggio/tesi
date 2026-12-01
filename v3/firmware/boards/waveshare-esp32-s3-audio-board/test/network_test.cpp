@@ -5,6 +5,7 @@
 
 #include <assert.h>
 #include <ctype.h>
+#include <string.h>
 #include <string>
 
 TestSerial Serial;
@@ -120,11 +121,13 @@ int main() {
 
     queueEvent(localPeer, "aa:bb:cc:dd:ee:ff");
     assert(networkPollPeerEvent());
+    assert(strcmp(networkLastPeerMac(), "AA:BB:CC:DD:EE:FF") == 0);
 
     WiFiUDP::queuePacket(localPeer, "TESI1 AA:BB:CC:DD:EE:FF extra");
     assert(!networkPollPeerEvent());
     queueEvent(localPeer, "AA:BB:CC:DD:EE:01");
     assert(networkPollPeerEvent());
+    assert(strcmp(networkLastPeerMac(), "AA:BB:CC:DD:EE:01") == 0);
 
     WiFiUDP::limitNextRead(8);
     queueEvent(localPeer, "AA:BB:CC:DD:EE:01");
@@ -134,6 +137,7 @@ int main() {
 
     queueEvent(localPeer, "12:34:56:78:9a:bc");
     assert(!networkPollPeerEvent());
+    assert(strcmp(networkLastPeerMac(), "AA:BB:CC:DD:EE:02") == 0);
 
     WiFi.currentStatus = 0;
     assert(!networkSendPeerEvent());

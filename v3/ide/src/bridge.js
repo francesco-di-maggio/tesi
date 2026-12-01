@@ -7,6 +7,12 @@ import { control, decode, encode } from "./protocol.js";
 const NODE_PORT = 42101;
 const OFFLINE_MS = 10000;
 const HISTORY_POINTS = 150;
+const MAC_PATTERN = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i;
+const PLAY_SOURCES = ["button", "peer response", "command"];
+const REQUIRED_PROTOCOL = { "peer-trigger": 2, "led-get": 3, "health-get": 3 };
+const EVENT_LIMIT = 80;
+const INTERACTION_LIMIT = 300;
+const INTERACTION_KINDS = new Set(["button", "play", "peer"]);
 const int = (value) => ({ type: "integer", value });
 const str = (value) => ({ type: "string", value });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -19,6 +25,8 @@ export class Bridge extends EventEmitter {
     this.nodes = new Map();
     this.pending = new Map();
     this.pings = new Map();
+    this.links = new Map();
+    this.interactions = [];
     this.events = [];
     this.sequence = 0;
     this.generation = 0;
@@ -38,8 +46,10 @@ export class Bridge extends EventEmitter {
         rssi: node.rssi, mode: node.mode, muted: node.muted, uptime: node.uptime,
         lastSeen: node.lastSeen, online: now - node.lastSeen < OFFLINE_MS,
         rtt: node.rtt, rttState: node.rttState, sound: node.sound,
-        eventsStatus: node.eventsStatus, history: node.history
+        eventsStatus: node.eventsStatus, history: node.history,
+        led: node.led, health: node.health, lastPlay: node.lastPlay
       })),
+      links: [...this.links.values()],
       events: this.events
     };
   }
@@ -50,13 +60,28 @@ export class Bridge extends EventEmitter {
     if (points.length > HISTORY_POINTS) points.shift();
   }
 
+  recordLink(from, to) {
+    const key = `${from}>${to}`;
+    const link = this.links.get(key) ?? { from, to, count: 0, last: 0 };
+    link.count++;
+    link.last = Date.now();
+    this.links.set(key, link);
+  }
+
   update() {
     this.emit("update", this.snapshot());
   }
 
   log(message, details = {}) {
-    this.events.unshift({ id: randomUUID(), time: Date.now(), message, ...details });
-    this.events.length = Math.min(this.events.length, 40);
+    const event = { id: randomUUID(), time: Date.now(), message, ...details };
+    this.events.unshift(event);
+    this.events.length = Math.min(this.events.length, EVENT_LIMIT);
+    if (INTERACTION_KINDS.has(details.kind)) {
+      const { message: _message, ...interaction } = event;
+      this.interactions.push(interaction);
+      if (this.interactions.length > INTERACTION_LIMIT) this.interactions.shift();
+      this.emit("interaction", interaction);
+    }
     this.update();
   }
 
@@ -85,13 +110,13 @@ export class Bridge extends EventEmitter {
     socket.on("error", (error) => {
       if (this.socket !== socket) return;
       this.error = `UDP error: ${error.message}`;
-      this.log(this.error);
+      this.log(this.error, { kind: "system" });
     });
     socket.on("message", (data, remote) => {
       if (this.socket === socket) this.receive(data, remote);
     });
     this.timer = setInterval(() => this.tick(), 3000);
-    this.log(`Listening on ${network.name} (${network.address})`);
+    this.log(`Listening on ${network.name} (${network.address})`, { kind: "system" });
     this.tick();
     return generation;
   }
@@ -111,6 +136,8 @@ export class Bridge extends EventEmitter {
     this.socket = null;
     this.network = null;
     this.nodes.clear();
+    this.links.clear();
+    this.interactions.length = 0;
   }
 
   nextId() {
@@ -133,7 +160,7 @@ export class Bridge extends EventEmitter {
     for (const node of this.nodes.values()) {
       if (!node.notSeen && Date.now() - node.lastSeen >= OFFLINE_MS) {
         node.notSeen = true;
-        this.log(`Node not seen: ${node.mac}`);
+        this.log(`Node not seen: ${node.mac}`, { kind: "system", mac: node.mac });
       }
     }
     this.send("/tesi/v3/discover", [int(port)], this.network.broadcast).then(() => {
@@ -152,6 +179,7 @@ export class Bridge extends EventEmitter {
       for (const node of this.nodes.values()) {
         if (Date.now() - node.lastSeen >= OFFLINE_MS) continue;
         this.ping(node);
+        if (node.protocol >= 3) this.refreshHealth(node);
         if (Date.now() - node.subscriptionAttempt >= 20000) this.subscribe(node);
       }
     }, 350);
@@ -176,8 +204,21 @@ export class Bridge extends EventEmitter {
       this.pings.delete(node.mac);
       node.rtt = null;
       node.rttState = "error";
-      this.log(`Ping failed: ${error.message}`);
+      this.log(`Ping failed: ${error.message}`, { kind: "system", mac: node.mac });
     });
+  }
+
+  refreshHealth(node) {
+    if (node.healthPending) return;
+    node.healthPending = true;
+    const generation = this.generation;
+    const revision = node.revision;
+    this.command(node.mac, "health-get").catch((error) => {
+      if (generation === this.generation && revision === node.revision && !node.healthWarned) {
+        node.healthWarned = true;
+        this.log(`Health unavailable for ${node.mac}: ${error.message}`, { kind: "system", mac: node.mac });
+      }
+    }).finally(() => { node.healthPending = false; });
   }
 
   subscribe(node) {
@@ -201,7 +242,8 @@ export class Bridge extends EventEmitter {
     if (!this.socket || !node || Date.now() - node.lastSeen >= OFFLINE_MS) {
       throw new Error("Node is not currently reachable");
     }
-    if (name === "peer-trigger" && node.protocol < 2) throw new Error("Peer trigger requires node protocol 2");
+    const required = REQUIRED_PROTOCOL[name];
+    if (required && node.protocol < required) throw new Error(`${name} requires node protocol ${required}`);
     if (node.queued >= 32) throw new Error("Too many pending commands for this node");
     node.queued++;
     const generation = this.generation;
@@ -213,7 +255,7 @@ export class Bridge extends EventEmitter {
       if (revision !== node.revision || Date.now() - node.lastSeen >= OFFLINE_MS) {
         throw new Error("Node is not currently reachable");
       }
-      if (name === "peer-trigger" && node.protocol < 2) throw new Error("Peer trigger requires node protocol 2");
+      if (required && node.protocol < required) throw new Error(`${name} requires node protocol ${required}`);
       node.lastCommand = performance.now();
       const id = this.nextId();
       const reply = new Promise((resolve, reject) => {
@@ -255,7 +297,7 @@ export class Bridge extends EventEmitter {
     const mac = values[0];
     if (packet.address === "/tesi/v3/status") {
       if (types !== "string,string,string,integer,integer,integer,integer,integer" ||
-          !/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i.test(mac) || values[1] !== remote.address ||
+          !MAC_PATTERN.test(mac) || values[1] !== remote.address ||
           !values[2] || values[3] < 1 || values[5] < 0 || values[5] > 2 ||
           values[6] < 0 || values[6] > 1 || values[7] < 0) {
         console.warn(`Invalid node status from ${remote.address}`);
@@ -269,7 +311,8 @@ export class Bridge extends EventEmitter {
       if (!node) {
         node = { mac, queue: Promise.resolve(), queued: 0, lastCommand: 0, revision: 0,
           subscriptionAttempt: 0, eventsStatus: "pending", rtt: null, rttState: "pending", sound: null,
-          notSeen: false, history: { rssi: [], rtt: [] } };
+          notSeen: false, led: null, health: null, lastPlay: null, healthPending: false, healthWarned: false,
+          history: { rssi: [], rtt: [], heap: [], temp: [] } };
         this.nodes.set(mac, node);
       }
       if (restarted || returned) {
@@ -292,18 +335,27 @@ export class Bridge extends EventEmitter {
       node.notSeen = false;
       if (isNew || restarted || returned) {
         node.sound = null;
+        node.led = null;
+        node.health = null;
         node.eventsStatus = "pending";
         this.subscribe(node);
         const generation = this.generation;
         const revision = node.revision;
         this.command(mac, "sound-get").catch((error) => {
           if (generation === this.generation && revision === node.revision) {
-            this.log(`Sound state unavailable for ${mac}: ${error.message}`);
+            this.log(`Sound state unavailable for ${mac}: ${error.message}`, { kind: "system", mac });
           }
         });
+        if (node.protocol >= 3) {
+          this.command(mac, "led-get").catch((error) => {
+            if (generation === this.generation && revision === node.revision) {
+              this.log(`LED state unavailable for ${mac}: ${error.message}`, { kind: "system", mac });
+            }
+          });
+        }
       }
-      if (isNew) this.log(`Node discovered: ${mac}`);
-      else if (seenAgain) this.log(`Node seen again: ${mac}`);
+      if (isNew) this.log(`Node discovered: ${mac}`, { kind: "system", mac });
+      else if (seenAgain) this.log(`Node seen again: ${mac}`, { kind: "system", mac });
       this.update();
       return;
     }
@@ -347,6 +399,45 @@ export class Bridge extends EventEmitter {
         return;
       }
       this.log(`${mac}: button ${values[1]} pressed`, { kind: "button", mac, button: values[1] });
+    } else if (packet.address === "/tesi/v3/led" && types === "string,integer,integer,string") {
+      if ((values[1] !== 0 && values[1] !== 1) || values[2] < 0 || values[2] > 32 ||
+          !/^[0-9a-f]{42}$/.test(values[3])) {
+        console.warn(`Invalid LED state from ${remote.address}`);
+        return;
+      }
+      node.led = { manual: values[1] === 1, brightness: values[2], colors: values[3].match(/.{6}/g) };
+      this.update();
+    } else if (packet.address === "/tesi/v3/health" && types === "string,integer,integer,integer,float") {
+      const [, freeHeap, minHeap, channel, rawTemperature] = values;
+      if (freeHeap < 0 || minHeap < 0 || channel < 0 || channel > 14 ||
+          !Number.isFinite(rawTemperature) || rawTemperature < -50 || rawTemperature > 150) {
+        console.warn(`Invalid health report from ${remote.address}`);
+        return;
+      }
+      const temperature = Math.round(rawTemperature * 10) / 10;
+      node.health = { freeHeap, minHeap, channel, temperature };
+      node.healthWarned = false;
+      this.record(node, "heap", freeHeap);
+      this.record(node, "temp", temperature);
+      this.update();
+    } else if (packet.address === "/tesi/v3/play" && types === "string,float,integer,integer") {
+      const [, frequency, source, muted] = values;
+      if (!Number.isFinite(frequency) || frequency < 20 || frequency > 20000 ||
+          source < 0 || source >= PLAY_SOURCES.length || (muted !== 0 && muted !== 1)) {
+        console.warn(`Invalid play event from ${remote.address}`);
+        return;
+      }
+      const detail = { kind: "play", mac, frequency, source: PLAY_SOURCES[source], muted: muted === 1 };
+      node.lastPlay = { time: Date.now(), frequency, source: detail.source, muted: detail.muted };
+      this.log(`${mac}: ${Math.round(frequency)} Hz queued (${detail.source})${detail.muted ? ", node muted" : ""}`, detail);
+    } else if (packet.address === "/tesi/v3/peer" && types === "string,string") {
+      if (!MAC_PATTERN.test(values[1])) {
+        console.warn(`Invalid peer event from ${remote.address}`);
+        return;
+      }
+      const from = values[1].toUpperCase();
+      if (from !== mac && this.nodes.has(from)) this.recordLink(from, mac);
+      this.log(`${mac}: heard peer event from ${from}`, { kind: "peer", mac, from });
     } else if (packet.address === "/tesi/v3/pong" && types === "string,integer") {
       const ping = this.pings.get(mac);
       if (!ping || ping.id !== values[1]) return;
