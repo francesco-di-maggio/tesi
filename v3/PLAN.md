@@ -1,9 +1,10 @@
 # TESI V3: OSC, monitoring and battery plan
 
-Status: research and design proposal, not implemented. The current two-node
-demo uses a small private UDP event format, not OSC. Its relationship modes
-were exercised on two boards. Keep that demo working while developing this
-plan; the startup audio burst remains unexplained.
+Status: early implementation and research proposal. The two-node demo uses a
+small private UDP peer-event format plus a separate read-only OSC discovery
+and status interface. Its relationship modes were exercised on two boards.
+Keep that demo working while developing this plan; the startup audio burst
+remains unexplained. See the [README](README.md) for what works today.
 
 ## Direction
 
@@ -20,10 +21,9 @@ messages already work with V3.
 
 ## 1. OSC and a first Max/Pd monitor
 
-Start with interoperable OSC 1.0 messages over UDP on a **separate control port**
-from the current peer-event port. Choose and document ports after checking V2
-and existing patches. The following capabilities are proposed, not a finalized
-address contract:
+OSC monitoring now uses a **separate port** from the current peer-event port.
+The implemented subset is documented in the README; the wider capabilities
+below remain proposals, not a finalized address contract:
 
 | Capability | Initial behavior |
 |---|---|
@@ -45,7 +45,8 @@ with application success.
 Recommended first vertical slice:
 
 1. List two to four nodes in Max **and** Pd, with IP, MAC, RSSI and age/online
-   status; test reconnect, node restart and IP changes.
+   status; test reconnect, node restart and IP changes. The first patches
+   retain last-known rows but do not yet calculate age or online status.
 2. Set and query one node's LED and mode; confirm another node is unchanged.
    Define LED ownership so remote colors and local mode indicators do not
    silently overwrite each other.
@@ -147,3 +148,23 @@ method and ports, LED ownership, subscription model and rate limits, secure
 pairing, and whether presets persist locally or on the computer. Choose these
 through small experiments with Max/Pd and actual 2–4-node use, rather than
 freezing a large API prematurely.
+
+## 5. Toward a general sounding node
+
+Keep one approachable Arduino sketch with focused modules underneath. Develop
+the current node rather than a separate all-in-one diagnostic firmware:
+
+1. Expose bounded LED control and button events, while resolving ownership of
+   the mode indicators. Add correlated network RTT after the monitor.
+2. Prototype a parameterized synthesizer with pitch, timbre and loudness
+   controls and a clear, safe gain range. Compare synthesis approaches by
+   listening, CPU load and expressiveness before choosing an engine. Keep
+   relationship behaviors independent of the sound engine.
+3. Investigate microphone input and level metering, then explicitly armed
+   recording/playback if useful. Define buffer duration and memory limits,
+   sample rate, dB reference and calibration before reporting levels.
+   Consider acoustic feedback, speaker/mic isolation and safe output limits.
+   Microphone capture and streaming should be explicit and off by default;
+   make recording state visible and handle stored audio as sensitive data.
+4. Test parameter changes, monitoring and recording under network load without
+   blocking the audio task or interrupting autonomous node behavior.

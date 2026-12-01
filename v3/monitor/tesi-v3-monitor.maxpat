@@ -1,0 +1,50 @@
+{
+  "patcher": {
+    "fileversion": 1,
+    "appversion": { "major": 8, "minor": 6, "revision": 0, "architecture": "x64", "modernui": 1 },
+    "classnamespace": "box",
+    "rect": [100.0, 100.0, 900.0, 460.0],
+    "boxes": [
+      { "box": { "id": "title", "maxclass": "comment", "text": "TESI V3 - OSC monitor", "patching_rect": [40.0, 20.0, 300.0, 22.0] } },
+      { "box": { "id": "help", "maxclass": "comment", "text": "Connect to TESI Wi-Fi, then enable polling. Double-click coll to see last-known nodes.", "patching_rect": [40.0, 48.0, 650.0, 22.0] } },
+      { "box": { "id": "toggle", "maxclass": "toggle", "patching_rect": [40.0, 100.0, 24.0, 24.0] } },
+      { "box": { "id": "metro", "maxclass": "newobj", "text": "metro 2000", "patching_rect": [40.0, 135.0, 80.0, 22.0] } },
+      { "box": { "id": "request", "maxclass": "message", "text": "/tesi/v3/discover 42102", "patching_rect": [40.0, 170.0, 175.0, 22.0] } },
+      { "box": { "id": "send", "maxclass": "newobj", "text": "udpsend 192.168.8.255 42101", "patching_rect": [40.0, 205.0, 220.0, 22.0] } },
+      { "box": { "id": "host", "maxclass": "message", "text": "host 192.168.8.255", "patching_rect": [40.0, 250.0, 150.0, 22.0] } },
+      { "box": { "id": "hosthelp", "maxclass": "comment", "text": "Edit host for a specific node or subnet broadcast.", "patching_rect": [40.0, 280.0, 320.0, 22.0] } },
+      { "box": { "id": "receive", "maxclass": "newobj", "text": "udpreceive 42102", "patching_rect": [400.0, 100.0, 125.0, 22.0] } },
+      { "box": { "id": "route", "maxclass": "newobj", "text": "route /tesi/v3/status", "patching_rect": [400.0, 135.0, 145.0, 22.0] } },
+      { "box": { "id": "trigger", "maxclass": "newobj", "text": "t l l", "patching_rect": [400.0, 170.0, 38.0, 22.0] } },
+      { "box": { "id": "print", "maxclass": "newobj", "text": "print TESI-V3", "patching_rect": [400.0, 205.0, 95.0, 22.0] } },
+      { "box": { "id": "unpack", "maxclass": "newobj", "text": "unpack s s s i i i i i", "patching_rect": [520.0, 205.0, 200.0, 22.0] } },
+      { "box": { "id": "pack", "maxclass": "newobj", "text": "pack s s s i i i i i", "patching_rect": [520.0, 240.0, 200.0, 22.0] } },
+      { "box": { "id": "store", "maxclass": "newobj", "text": "prepend store", "patching_rect": [520.0, 275.0, 100.0, 22.0] } },
+      { "box": { "id": "coll", "maxclass": "newobj", "text": "coll tesi-v3-nodes @embed 0", "patching_rect": [520.0, 310.0, 190.0, 22.0] } },
+      { "box": { "id": "clear", "maxclass": "message", "text": "clear", "patching_rect": [735.0, 275.0, 40.0, 22.0] } },
+      { "box": { "id": "fields", "maxclass": "comment", "text": "MAC IP firmware protocol RSSI mode mute uptime-seconds", "patching_rect": [400.0, 355.0, 450.0, 22.0] } },
+      { "box": { "id": "stale", "maxclass": "comment", "text": "Rows are not expiry-checked; clear for a fresh scan. Mode: 0 Echo, 1 Accumulate, 2 Independent.", "patching_rect": [400.0, 385.0, 480.0, 38.0], "linecount": 2 } }
+    ],
+    "lines": [
+      { "patchline": { "source": ["toggle", 0], "destination": ["metro", 0] } },
+      { "patchline": { "source": ["metro", 0], "destination": ["request", 0] } },
+      { "patchline": { "source": ["request", 0], "destination": ["send", 0] } },
+      { "patchline": { "source": ["host", 0], "destination": ["send", 0] } },
+      { "patchline": { "source": ["receive", 0], "destination": ["route", 0] } },
+      { "patchline": { "source": ["route", 0], "destination": ["trigger", 0] } },
+      { "patchline": { "source": ["trigger", 0], "destination": ["print", 0] } },
+      { "patchline": { "source": ["trigger", 1], "destination": ["unpack", 0] } },
+      { "patchline": { "source": ["unpack", 0], "destination": ["pack", 0] } },
+      { "patchline": { "source": ["unpack", 1], "destination": ["pack", 1] } },
+      { "patchline": { "source": ["unpack", 2], "destination": ["pack", 2] } },
+      { "patchline": { "source": ["unpack", 3], "destination": ["pack", 3] } },
+      { "patchline": { "source": ["unpack", 4], "destination": ["pack", 4] } },
+      { "patchline": { "source": ["unpack", 5], "destination": ["pack", 5] } },
+      { "patchline": { "source": ["unpack", 6], "destination": ["pack", 6] } },
+      { "patchline": { "source": ["unpack", 7], "destination": ["pack", 7] } },
+      { "patchline": { "source": ["pack", 0], "destination": ["store", 0] } },
+      { "patchline": { "source": ["store", 0], "destination": ["coll", 0] } },
+      { "patchline": { "source": ["clear", 0], "destination": ["coll", 0] } }
+    ]
+  }
+}

@@ -4,6 +4,7 @@
 #include "src/audio.h"
 #include "src/behavior.h"
 #include "src/network.h"
+#include "src/osc_monitor.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -57,6 +58,7 @@ void setup() {
 }
 
 void loop() {
+    oscMonitorPoll(behavior.mode(), muted);
     if (networkPoll()) {
         float frequencyHz;
         if (behavior.onPeerEvent(static_cast<uint32_t>(millis()), frequencyHz)) {
