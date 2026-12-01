@@ -5,32 +5,41 @@
 ## About
 TESI (Tangible and Embodied Sound Interaction) is a modular toolkit for exploring sound in distributed systems of tangible interfaces. It links gestures, materials and spatial relationships to sound.
 
+TESI is a research and design instrument within [The Sound of Smart Things (TSOST)](https://francescodimaggio.nl/tsost/): it supports making, listening to and studying networks of sounding objects. TSOST presents the wider research, publications and teaching; this repository contains TESI's toolkit and documentation.
+
 TESI has three layers:
-* **Node**: hardware that senses and, from V3, makes sound.
+* **Node**: hardware that senses and can make sound.
 * **Network**: how nodes and computers communicate (OSC, OOCSI, ESP-NOW).
 * **Mapping**: from sensor data to sound, in Max on a computer or Pure Data on the node.
 
 Documentation: **[francescodimaggio.nl/tesi](https://francescodimaggio.nl/tesi/)**
 
-## Versions
-| Version | Board | Sound | Files |
-|---|---|---|---|
-| V3 | Waveshare ESP32-S3-AUDIO-Board | On the node (C++ and Pure Data experiments) | [`v3/`](v3/) |
-| V2 | Custom PCB, Adafruit ESP32 Feather V2 | On a computer (Max) | `arduino/`, `kicad/`, `max/`, `oocsi/`, `ableton/` |
-| V1 | Breadboard, Adafruit ESP32 Feather | On a computer (Max) | — |
+## Nodes
+| Board | Sound | Getting started |
+|---|---|---|
+| Waveshare ESP32-S3-AUDIO-Board | On the node; experimental C++ firmware | [Audio-board experiment](firmware/waveshare-esp32-s3-audio-board/README.md) |
+| Custom PCB with Adafruit ESP32 Feather V2 | On a computer using Max | [Feather setup](https://francescodimaggio.nl/tesi/versions/v2/) and [firmware](arduino/README.md) |
+
+The AudioBoard experiment is in development and does not replace the Feather
+workflow. Pure Data on the AudioBoard is being investigated separately. The
+[node history](https://francescodimaggio.nl/tesi/node/) describes earlier iterations.
 
 ## Repository Contents
-* `arduino/` – V2 firmware for sensor data collection and communication.
-* `v3/` – V3 node firmware experiments.
-* `kicad/` – V2 schematics and PCB layout.
-* `max/` – Max patches for data processing, mapping and control.
-* `oocsi/` – OOCSI local server.
-* `ableton/` – Example Ableton Live set.
-* `events/` – Material from workshops and conferences.
-* `site/` – Source of the documentation site (Astro).
+* [`firmware/`](firmware/) – new node firmware experiments.
+* [`software/`](software/) – Max and Pd patches for the AudioBoard experiment.
+* [`tests/`](tests/) – host-side tests for the AudioBoard experiment.
+* [`arduino/`](arduino/) and [`kicad/`](kicad/) – Feather firmware and PCB design.
+* [`max/`](max/), [`pd/`](pd/), [`oocsi/`](oocsi/) and [`ableton/`](ableton/) – existing patches, server and examples.
+* [`events/`](events/) – material from workshops and conferences.
+* [`site/`](site/) – source of the public documentation site.
+
+The layout is being migrated incrementally; existing Feather paths stay in
+place until their documentation and workflows can be moved together.
 
 ## Get Started
-Setup for V2 (firmware, libraries, OOCSI, Max) is on the [V2 page](https://francescodimaggio.nl/tesi/versions/v2/). Firmware details are in [`arduino/README.md`](arduino/README.md).
+Choose a node above. The audio-board README includes its build instructions,
+OSC controls, safety notes and current limitations. The Feather setup covers
+firmware, libraries, OOCSI and Max.
 
 ## Publications
 * Francesco Di Maggio, Bart Hengeveld, Mathias Funk, and Rebecca Fiebrink. 2026. TESI: A Toolkit for Tangible and Embodied Sound Interaction. In *TEI '26*. ACM. https://doi.org/10.1145/3731459.3779334

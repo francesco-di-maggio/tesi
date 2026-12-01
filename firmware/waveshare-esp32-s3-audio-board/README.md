@@ -1,4 +1,4 @@
-# TESI V3
+# TESI AudioBoard Node
 
 Early C++ experiment for the Waveshare ESP32-S3-AUDIO-Board. The same firmware
 runs on each node: Key1 plays a short local sound and sends an event to other
@@ -6,7 +6,7 @@ nodes on the local network; Key2 toggles local mute. Key3 changes how this node
 responds to other nodes. Nodes work locally without Wi-Fi. An experimental
 OSC interface can monitor and control individual nodes on a private network.
 
-See the [V3 plan](PLAN.md) for proposed OSC, monitoring, web and battery work.
+See the [audio-board plan](PLAN.md) for proposed OSC, monitoring, web and battery work.
 
 ## Firmware modules
 
@@ -51,14 +51,14 @@ Board options: QIO 120 MHz, 16 MB flash, OPI PSRAM, USB CDC On Boot enabled.
 From the TESI repository:
 
 ```sh
-arduino-cli compile --fqbn esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc v3/firmware/tesi-node
-arduino-cli upload -p YOUR_PORT --fqbn esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc v3/firmware/tesi-node
+arduino-cli compile --fqbn esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc firmware/waveshare-esp32-s3-audio-board/tesi-node
+arduino-cli upload -p YOUR_PORT --fqbn esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc firmware/waveshare-esp32-s3-audio-board/tesi-node
 ```
 
 Upload replaces the existing firmware. This sketch does not implement OTA.
 
-To enable networking, copy `firmware/tesi-node/secrets.template.h` to
-`firmware/tesi-node/secrets.h`, enter the same Wi-Fi credentials on both nodes,
+To enable networking, copy `tesi-node/secrets.template.h` to
+`tesi-node/secrets.h`, enter the same Wi-Fi credentials on both nodes,
 and rebuild and upload. `secrets.h` is ignored by Git. Without it, the sketch
 builds and runs in local-only mode.
 Credentials are embedded in the resulting firmware binary; do not share it.
@@ -70,8 +70,8 @@ messages are not encrypted. There is no internet control or retransmission yet.
 ## OSC monitor
 
 The OSC interface uses UDP port **42101**, independently of peer
-events. Open either [`monitor/tesi-v3-monitor.maxpat`](monitor/tesi-v3-monitor.maxpat)
-or [`monitor/tesi-v3-monitor.pd`](monitor/tesi-v3-monitor.pd), not both at once:
+events. Open either [`tesi-v3-monitor.maxpat`](../../software/max/tesi-v3-monitor.maxpat)
+or [`tesi-v3-monitor.pd`](../../software/pd/tesi-v3-monitor.pd), not both at once:
 both listen on local UDP port **42102**. Connect the computer to the same
 network as the nodes, enable polling and open the node list (`coll` in Max,
 `text define` in Pd). The patches initially target `192.168.8.255`, the TESI
@@ -102,7 +102,7 @@ Use only a trusted private network: OSC is unauthenticated and unencrypted.
 
 ### OSC control
 
-The basic [`monitor/tesi-v3-controls.maxpat`](monitor/tesi-v3-controls.maxpat)
+The basic [`tesi-v3-controls.maxpat`](../../software/max/tesi-v3-controls.maxpat)
 contains editable examples. Replace `NODE-MAC` with the target's MAC from the
 monitor. It receives on port 42103 and can run alongside the monitor. In Pd,
 use `oscformat` with the same addresses and explicit argument types.
@@ -154,8 +154,8 @@ sound pressure level is claimed.
 The behavior rules can also be checked without hardware:
 
 ```sh
-c++ -std=c++11 v3/tests/behavior_test.cpp v3/firmware/tesi-node/src/behavior.cpp -o /tmp/tesi-behavior-test && /tmp/tesi-behavior-test
-c++ -std=c++11 v3/tests/osc_packet_test.cpp v3/firmware/tesi-node/src/osc_packet.cpp -o /tmp/tesi-osc-test && /tmp/tesi-osc-test
-c++ -std=c++11 v3/tests/synth_test.cpp v3/firmware/tesi-node/src/synth.cpp -o /tmp/tesi-synth-test && /tmp/tesi-synth-test
-c++ -std=c++11 -I v3/tests/stubs v3/tests/led_test.cpp v3/firmware/tesi-node/src/led.cpp -o /tmp/tesi-led-test && /tmp/tesi-led-test
+c++ -std=c++11 tests/audio-board/behavior_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/behavior.cpp -o /tmp/tesi-behavior-test && /tmp/tesi-behavior-test
+c++ -std=c++11 tests/audio-board/osc_packet_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/osc_packet.cpp -o /tmp/tesi-osc-test && /tmp/tesi-osc-test
+c++ -std=c++11 tests/audio-board/synth_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-synth-test && /tmp/tesi-synth-test
+c++ -std=c++11 -I tests/audio-board/stubs tests/audio-board/led_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/led.cpp -o /tmp/tesi-led-test && /tmp/tesi-led-test
 ```
