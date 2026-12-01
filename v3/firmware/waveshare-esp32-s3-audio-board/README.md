@@ -56,8 +56,8 @@ Board options: QIO 120 MHz, 16 MB flash, OPI PSRAM, USB CDC On Boot enabled.
 From the TESI repository:
 
 ```sh
-arduino-cli compile --fqbn esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc firmware/waveshare-esp32-s3-audio-board/tesi-node
-arduino-cli upload -p YOUR_PORT --fqbn esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc firmware/waveshare-esp32-s3-audio-board/tesi-node
+arduino-cli compile --fqbn esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc v3/firmware/waveshare-esp32-s3-audio-board/tesi-node
+arduino-cli upload -p YOUR_PORT --fqbn esp32:esp32:esp32s3:FlashMode=qio120,FlashSize=16M,PSRAM=opi,CDCOnBoot=cdc v3/firmware/waveshare-esp32-s3-audio-board/tesi-node
 ```
 
 Upload replaces the existing firmware. This sketch does not implement OTA.
@@ -74,7 +74,7 @@ messages are not encrypted. There is no internet control or retransmission yet.
 
 ## OSC monitor
 
-The optional [local web workspace](../../software/web/README.md) discovers and
+The optional [local web workspace](../../software/ide/README.md) discovers and
 controls nodes without requiring Max or Pd.
 
 The OSC interface uses UDP port **42101**, independently of peer
@@ -181,11 +181,11 @@ sound pressure level is claimed.
 The behavior rules can also be checked without hardware:
 
 ```sh
-c++ -std=c++11 tests/audio-board/behavior_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/behavior.cpp -o /tmp/tesi-behavior-test && /tmp/tesi-behavior-test
-c++ -std=c++11 tests/audio-board/osc_packet_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/osc_packet.cpp -o /tmp/tesi-osc-test && /tmp/tesi-osc-test
-c++ -std=c++11 tests/audio-board/synth_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-synth-test && /tmp/tesi-synth-test
-c++ -std=c++11 -I tests/audio-board/stubs tests/audio-board/led_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/led.cpp -o /tmp/tesi-led-test && /tmp/tesi-led-test
-c++ -std=c++11 tests/audio-board/debounce_test.cpp -o /tmp/tesi-debounce-test && /tmp/tesi-debounce-test
-c++ -std=c++17 -I tests/audio-board/audio-stubs tests/audio-board/audio_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/audio.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-audio-test && /tmp/tesi-audio-test
-c++ -std=c++17 -I tests/audio-board/network-stubs tests/audio-board/network_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/network.cpp -o /tmp/tesi-network-test && /tmp/tesi-network-test
+c++ -std=c++11 v3/tests/audio-board/behavior_test.cpp v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/src/behavior.cpp -o /tmp/tesi-behavior-test && /tmp/tesi-behavior-test
+c++ -std=c++11 v3/tests/audio-board/osc_packet_test.cpp v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/src/osc_packet.cpp -o /tmp/tesi-osc-test && /tmp/tesi-osc-test
+c++ -std=c++11 v3/tests/audio-board/synth_test.cpp v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-synth-test && /tmp/tesi-synth-test
+c++ -std=c++11 -I v3/tests/audio-board/stubs v3/tests/audio-board/led_test.cpp v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/src/led.cpp -o /tmp/tesi-led-test && /tmp/tesi-led-test
+c++ -std=c++11 v3/tests/audio-board/debounce_test.cpp -o /tmp/tesi-debounce-test && /tmp/tesi-debounce-test
+c++ -std=c++17 -I v3/tests/audio-board/audio-stubs v3/tests/audio-board/audio_test.cpp v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/src/audio.cpp v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-audio-test && /tmp/tesi-audio-test
+c++ -std=c++17 -I v3/tests/audio-board/network-stubs v3/tests/audio-board/network_test.cpp v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/src/network.cpp -o /tmp/tesi-network-test && /tmp/tesi-network-test
 ```

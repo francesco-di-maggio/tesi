@@ -25,7 +25,7 @@ npm run build
 ## Project Structure
 
 ```
-tesi/software/web/
+tesi/v3/software/ide/
 ├── src/                        # Backend (Node.js)
 │   ├── server.js              # HTTP server, API endpoints, SSE
 │   ├── server.ts              # TypeScript version (in progress)
@@ -254,7 +254,7 @@ test: add state validation tests
 
 ## Resources
 
-- **Firmware**: `tesi/firmware/waveshare-esp32-s3-audio-board/tesi-node/`
+- **Firmware**: `tesi/v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/`
 - **OSC Spec**: http://opensoundcontrol.org/spec-1_0.html
-- **v2 (Max/Pd)**: `tesi/software/{max,pd}/`
+- **Max/Pd v3 monitors**: `tesi/v3/software/{max,pd}/`
 - **Hardware**: Waveshare ESP32-S3-AUDIO-Board, ES7210 (mic), ES8311 (codec)

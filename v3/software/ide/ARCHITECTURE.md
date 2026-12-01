@@ -364,5 +364,5 @@ npm run build
 ## References
 
 - [OSC 1.0 Spec](http://opensoundcontrol.org/spec-1_0.html)
-- Firmware: `tesi/firmware/waveshare-esp32-s3-audio-board/tesi-node/`
-- Max/Pd v2 monitors: `tesi/software/{max,pd}/`
+- Firmware: `tesi/v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/`
+- Max/Pd v3 monitors: `tesi/v3/software/{max,pd}/`

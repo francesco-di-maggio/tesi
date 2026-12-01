@@ -100,7 +100,7 @@ Capabilities: LED ring, sound output, button input, WiFi (optional)
 ## File Structure
 
 ```
-tesi/software/web/
+tesi/v3/software/ide/
 ├── src/
 │   ├── server.js              (HTTP + SSE)
 │   ├── bridge.js              (OSC UDP)
@@ -179,5 +179,5 @@ npm test
 - **[ARCHITECTURE.md](./ARCHITECTURE.md)** – design, phases, roadmap
 - **[DEVELOPMENT.md](./DEVELOPMENT.md)** – dev workflow
 - **[README.md](./README.md)** – user guide
-- Firmware: `/tesi/firmware/waveshare-esp32-s3-audio-board/tesi-node/`
-- Max/Pd v2: `/tesi/software/{max,pd}/`
+- Firmware: `/tesi/v3/firmware/waveshare-esp32-s3-audio-board/tesi-node/`
+- Max/Pd v3 monitors: `/tesi/v3/software/{max,pd}/`
