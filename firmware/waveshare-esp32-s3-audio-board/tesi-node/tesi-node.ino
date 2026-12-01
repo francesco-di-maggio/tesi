@@ -23,11 +23,13 @@ float soundTimbre = 0.0f;
 float soundLevel = 1.0f;
 unsigned long lastPress = 0;
 bool hasPressed = false;
+unsigned long lastMutePress = 0;
+bool hasMutePress = false;
 unsigned long lastModePress = 0;
 bool hasModePress = false;
 
 void play(float frequencyHz, bool remote) {
-    if (!audioTrigger(frequencyHz, remote)) Serial.println("Audio command queue full; event dropped");
+    if (!audioTrigger(frequencyHz, remote)) Serial.println("Audio unavailable or command queue full; event dropped");
 }
 
 void showMode() {
@@ -136,9 +138,14 @@ void loop() {
         }
     }
     if (AudioBoard.keyPressed(2)) {
-        oscServiceButtonPressed(2);
-        if (!setMuted(!muted)) {
-            Serial.println("Audio command queue full; mute unchanged");
+        unsigned long now = millis();
+        if (!hasMutePress || now - lastMutePress >= debounceMs) {
+            hasMutePress = true;
+            lastMutePress = now;
+            oscServiceButtonPressed(2);
+            if (!setMuted(!muted)) {
+                Serial.println("Audio unavailable or command queue full; mute unchanged");
+            }
         }
     }
     if (AudioBoard.keyPressed(3)) {

@@ -119,6 +119,9 @@ command is broadcast. It replies to the requester's IP and chosen port with
 2 unavailable). An audio command is accepted when queued, not when sound is
 confirmed. UDP delivery is not guaranteed. Commands are limited to one every
 20 ms per node; clients should handle timeouts rather than assume success.
+After an I2S write failure stops the audio task, commands that need the audio
+queue report unavailable until the node is restarted. An earlier accepted
+command does not guarantee that the audio task completed it.
 
 For example, `/tesi/v3/mode/set <MAC> 42103 1 1` selects Accumulate:
 `<MAC>` identifies the target, `42103` is the Max reply port, the first `1`
@@ -174,4 +177,5 @@ c++ -std=c++11 tests/audio-board/behavior_test.cpp firmware/waveshare-esp32-s3-a
 c++ -std=c++11 tests/audio-board/osc_packet_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/osc_packet.cpp -o /tmp/tesi-osc-test && /tmp/tesi-osc-test
 c++ -std=c++11 tests/audio-board/synth_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-synth-test && /tmp/tesi-synth-test
 c++ -std=c++11 -I tests/audio-board/stubs tests/audio-board/led_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/led.cpp -o /tmp/tesi-led-test && /tmp/tesi-led-test
+c++ -std=c++17 -I tests/audio-board/audio-stubs tests/audio-board/audio_test.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/audio.cpp firmware/waveshare-esp32-s3-audio-board/tesi-node/src/synth.cpp -o /tmp/tesi-audio-test && /tmp/tesi-audio-test
 ```

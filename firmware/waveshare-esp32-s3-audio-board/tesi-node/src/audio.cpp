@@ -5,6 +5,7 @@
 #include <AudioBoard.h>
 #include <driver/i2s_std.h>
 #include <math.h>
+#include <atomic>
 
 namespace {
 constexpr int sampleRate = AUDIOBOARD_SAMPLE_RATE_HZ;
@@ -23,6 +24,7 @@ struct Command {
 };
 QueueHandle_t commands;
 i2s_chan_handle_t tx;
+std::atomic<bool> audioRunning{false};
 
 void audioTask(void *) {
     int16_t samples[blockSize * 2];
@@ -78,6 +80,7 @@ void audioTask(void *) {
         size_t written = 0;
         esp_err_t error = i2s_channel_write(tx, samples, sizeof(samples), &written, portMAX_DELAY);
         if (error != ESP_OK || written != sizeof(samples)) {
+            audioRunning.store(false);
             Serial.printf("Audio write failed: %s (%u/%u bytes)\n",
                           esp_err_to_name(error), static_cast<unsigned>(written),
                           static_cast<unsigned>(sizeof(samples)));
@@ -120,20 +123,25 @@ bool audioBegin() {
 
     commands = xQueueCreate(8, sizeof(Command));
     if (!commands) return false;
-    return xTaskCreatePinnedToCore(audioTask, "tesi-audio", 4096, nullptr, 5, nullptr, 1) == pdPASS;
+    audioRunning.store(true);
+    if (xTaskCreatePinnedToCore(audioTask, "tesi-audio", 4096, nullptr, 5, nullptr, 1) != pdPASS) {
+        audioRunning.store(false);
+        return false;
+    }
+    return true;
 }
 
 bool audioTrigger(float frequencyHz, bool remote) {
     Command command{remote ? CommandType::Remote : CommandType::Local, frequencyHz, 0.0f, 0.0f};
-    return xQueueSend(commands, &command, 0) == pdTRUE;
+    return audioRunning.load() && xQueueSend(commands, &command, 0) == pdTRUE;
 }
 
 bool audioSetMuted(bool muted) {
     Command command{muted ? CommandType::Mute : CommandType::Unmute, 0.0f, 0.0f, 0.0f};
-    return xQueueSend(commands, &command, 0) == pdTRUE;
+    return audioRunning.load() && xQueueSend(commands, &command, 0) == pdTRUE;
 }
 
 bool audioSetSound(float timbre, float level) {
     Command command{CommandType::Sound, 0.0f, timbre, level};
-    return xQueueSend(commands, &command, 0) == pdTRUE;
+    return audioRunning.load() && xQueueSend(commands, &command, 0) == pdTRUE;
 }
