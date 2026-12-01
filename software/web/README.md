@@ -33,8 +33,9 @@ does not show peer delivery.
 
 Discovery runs every three seconds. A node not seen for ten seconds is marked
 as not seen, not definitively offline. Activity records when a node is no
-longer seen and when it returns. RSSI is the node-to-access-point
-measurement in dBm, not a distance estimate. RTT is a local request/reply
+longer seen and when it returns. RSSI is the last node-to-access-point
+measurement in dBm, not a distance estimate; it may be stale when the node
+is not seen. RTT is a local request/reply
 measurement; a timeout may also be caused by packet loss or rate limits.
 Button-press subscriptions are renewed automatically; button releases are not
 reported. Sound settings are read from the node, while LED color and brightness

@@ -70,6 +70,18 @@ test("discovers, subscribes, reads sound, measures RTT and correlates commands",
   assert.equal(node.rssi, -55);
   assert.equal(node.sound.pitch, 440);
   assert.ok(node.rtt >= 0);
+  for (const [firmware, protocol, mode, muted, uptime] of [
+    ["test", 1, 9, 0, 11], ["test", 1, 0, 2, 11], ["test", 0, 0, 0, 11],
+    ["test", 1, 0, 0, -1], ["", 1, 0, 0, 11]
+  ]) {
+    bridge.receive(encode("/tesi/v3/status",
+      [s(mac), s("127.0.0.1"), s(firmware), i(protocol), i(-90), i(mode), i(muted), i(uptime)]),
+    { address: "127.0.0.1" });
+  }
+  assert.equal(bridge.snapshot().nodes[0].rssi, -55);
+  assert.equal(bridge.snapshot().nodes[0].mode, 0);
+  bridge.receive(encode("/tesi/v3/button", [s(mac), i(9)]), { address: "127.0.0.1" });
+  assert.equal(bridge.snapshot().events.some((event) => event.kind === "button"), false);
   await bridge.command(mac, "pitch", 440);
   const pitch = received.find((packet) => packet.address === "/tesi/v3/sound/pitch");
   assert.equal(pitch.args[3].type, "float");

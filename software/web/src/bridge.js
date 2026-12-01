@@ -245,10 +245,14 @@ export class Bridge extends EventEmitter {
     const types = packet.args.map((arg) => arg.type).join(",");
     const values = packet.args.map((arg) => arg.value);
     const mac = values[0];
-    if (packet.address === "/tesi/v3/status" &&
-        types === "string,string,string,integer,integer,integer,integer,integer" &&
-        typeof mac === "string" && /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i.test(mac) &&
-        values[1] === remote.address) {
+    if (packet.address === "/tesi/v3/status") {
+      if (types !== "string,string,string,integer,integer,integer,integer,integer" ||
+          !/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i.test(mac) || values[1] !== remote.address ||
+          !values[2] || values[3] < 1 || values[5] < 0 || values[5] > 2 ||
+          values[6] < 0 || values[6] > 1 || values[7] < 0) {
+        console.warn(`Invalid node status from ${remote.address}`);
+        return;
+      }
       let node = this.nodes.get(mac);
       const isNew = !node;
       const restarted = node && values[7] < node.uptime;
@@ -329,6 +333,10 @@ export class Bridge extends EventEmitter {
         pending.resolve();
       }
     } else if (packet.address === "/tesi/v3/button" && types === "string,integer") {
+      if (values[1] < 1 || values[1] > 3) {
+        console.warn(`Invalid button event from ${remote.address}`);
+        return;
+      }
       this.log(`${mac}: button ${values[1]} pressed`, { kind: "button", mac, button: values[1] });
     } else if (packet.address === "/tesi/v3/pong" && types === "string,integer") {
       const ping = this.pings.get(mac);
