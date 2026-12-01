@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -40,4 +41,28 @@ test("workspace serves locally and rejects cross-origin commands", async (t) => 
     body: JSON.stringify({ name: "missing", address: "127.0.0.1" })
   });
   assert.equal(invalid.status, 400);
+  const tooLarge = await fetch(`${url}/api/network`, {
+    method: "POST",
+    headers: { Origin: url, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "é".repeat(2048), address: "127.0.0.1" })
+  });
+  assert.equal(tooLarge.status, 400);
+  assert.match((await tooLarge.json()).error, /Request too large/);
+
+  const partial = http.request(`${url}/api/network`, {
+    method: "POST", headers: { Origin: url, "Content-Type": "application/json" }
+  });
+  const partialResponse = once(partial, "response");
+  partial.write("{");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const overlapping = await fetch(`${url}/api/network`, {
+    method: "POST",
+    headers: { Origin: url, "Content-Type": "application/json" },
+    body: "{}"
+  });
+  assert.equal(overlapping.status, 409);
+  partial.end("}");
+  const [response] = await partialResponse;
+  assert.equal(response.statusCode, 400);
+  response.resume();
 });

@@ -26,6 +26,7 @@ test("discovers, subscribes, reads sound, measures RTT and correlates commands",
   const received = [];
   let dropSound = false;
   let rejectPeer = false;
+  let soundMode = "normal";
   board.on("message", (data, remote) => {
     const packet = decode(data);
     const values = packet.args.map((arg) => arg.value);
@@ -37,6 +38,13 @@ test("discovers, subscribes, reads sound, measures RTT and correlates commands",
       send("/tesi/v3/pong", [s(mac), i(values[1])]);
     } else {
       if (packet.address === "/tesi/v3/sound/get") {
+        if (soundMode === "hold") return;
+        if (["sound-first", "reject", "invalid"].includes(soundMode)) {
+          const pitch = soundMode === "invalid" ? NaN : soundMode === "reject" ? 990 : 880;
+          send("/tesi/v3/sound", [s(mac), i(values[2]), f(pitch), f(0.5), f(0.2)]);
+          setTimeout(() => send("/tesi/v3/ack", [s(mac), i(values[2]), i(soundMode === "reject" ? 2 : 0)]), 80);
+          return;
+        }
         send("/tesi/v3/ack", [s(mac), i(values[2]), i(0)]);
         if (!dropSound) setTimeout(() => send("/tesi/v3/sound", [s(mac), i(values[2]), f(440), f(0.5), f(0.2)]), 20);
         return;
@@ -106,4 +114,33 @@ test("discovers, subscribes, reads sound, measures RTT and correlates commands",
   bridge.tick();
   await waitFor(() => bridge.snapshot().events.filter((event) => event.message === `Node seen again: ${mac}`).length === 2);
   assert.equal(bridge.snapshot().events.filter((event) => event.message === `Node not seen: ${mac}`).length, 2);
+
+  await waitFor(() => bridge.snapshot().nodes[0].sound !== null);
+  soundMode = "sound-first";
+  const soundFirst = bridge.command(mac, "sound-get");
+  await waitFor(() => [...bridge.pending.values()].some((pending) => pending.sound?.pitch === 880));
+  assert.equal(bridge.snapshot().nodes[0].sound.pitch, 440);
+  await soundFirst;
+  assert.equal(bridge.snapshot().nodes[0].sound.pitch, 880);
+
+  soundMode = "reject";
+  await assert.rejects(bridge.command(mac, "sound-get"), /Node unavailable/);
+  assert.equal(bridge.snapshot().nodes[0].sound.pitch, 880);
+
+  soundMode = "invalid";
+  await assert.rejects(bridge.command(mac, "sound-get"), /No complete reply/);
+  assert.equal(bridge.snapshot().nodes[0].sound.pitch, 880);
+
+  soundMode = "hold";
+  const sentBefore = received.filter((packet) => packet.address === "/tesi/v3/sound/get").length;
+  const pending = assert.rejects(bridge.command(mac, "sound-get"), /Node restarted or changed connection/);
+  const queued = assert.rejects(bridge.command(mac, "pitch", 550), /Node is not currently reachable/);
+  await waitFor(() => received.filter((packet) => packet.address === "/tesi/v3/sound/get").length > sentBefore);
+  soundMode = "normal";
+  const uptime = bridge.nodes.get(mac).uptime;
+  board.send(encode("/tesi/v3/status", [s(mac), s("127.0.0.1"), s("test"), i(1), i(-55), i(0), i(0), i(uptime - 1)]),
+    bridge.socket.address().port, "127.0.0.1");
+  await Promise.all([pending, queued]);
+  assert.equal(received.some((packet) => packet.address === "/tesi/v3/sound/pitch" && packet.args[3].value === 550), false);
+  await waitFor(() => bridge.snapshot().nodes[0].sound?.pitch === 440);
 });

@@ -7,8 +7,10 @@ let soundKey = "";
 let modeKey = "";
 const soundDirty = new Set();
 const soundNames = ["pitch", "timbre", "level"];
+const soundEdits = Object.fromEntries(soundNames.map((name) => [name, 0]));
 const positions = new Map();
 const markers = new Map();
+const cards = new Map();
 let knownEvents = null;
 let labels = {};
 try {
@@ -28,7 +30,9 @@ try {
 }
 try {
   const saved = JSON.parse(localStorage.getItem("tesi-node-labels") ?? "{}");
-  if (saved && typeof saved === "object" && !Array.isArray(saved)) labels = saved;
+  if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+    labels = Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === "string"));
+  }
 } catch (error) {
   console.warn("Could not read local node labels:", error);
 }
@@ -55,6 +59,7 @@ async function post(path, value) {
 }
 
 function choose(mac) {
+  if (selected === mac) return;
   selected = mac;
   soundKey = "";
   modeKey = "";
@@ -104,15 +109,17 @@ function savePositions() {
 function nodePosition(mac, index) {
   if (!positions.has(mac)) {
     const defaults = [[25, 28], [75, 28], [25, 72], [75, 72]];
-    const [x, y] = defaults[index % defaults.length];
+    const [x, y] = defaults[index] ?? [8 + (index * 37.7 % 84), 8 + (index * 53.1 % 84)];
     positions.set(mac, { x, y });
   }
   return positions.get(mac);
 }
 
 function moveMarker(marker, position) {
-  marker.style.left = `${position.x}%`;
-  marker.style.top = `${position.y}%`;
+  const halfWidth = marker.offsetWidth / 2;
+  const halfHeight = marker.offsetHeight / 2;
+  marker.style.left = `clamp(${halfWidth}px, ${position.x}%, calc(100% - ${halfWidth}px))`;
+  marker.style.top = `clamp(${halfHeight}px, ${position.y}%, calc(100% - ${halfHeight}px))`;
 }
 
 function addMarker(node, index) {
@@ -177,6 +184,7 @@ function renderSpace() {
     if (!markers.has(node.mac)) addMarker(node, index);
     const marker = markers.get(node.mac);
     marker.querySelector(".space-node-label").textContent = labels[node.mac] || node.mac.slice(-8);
+    moveMarker(marker, nodePosition(node.mac, index));
     marker.setAttribute("aria-label", `${node.mac}, ${node.online ? "online" : "not seen"}`);
     marker.classList.toggle("offline", !node.online);
     marker.classList.toggle("selected", node.mac === selected);
@@ -210,34 +218,51 @@ function metric(label, value) {
 
 function renderNodes() {
   const list = $("nodes");
-  list.replaceChildren();
+  const current = new Set(state.nodes.map((node) => node.mac));
+  for (const [mac, card] of cards) {
+    if (!current.has(mac)) { card.remove(); cards.delete(mac); }
+  }
   if (!state.nodes.length) {
-    const empty = document.createElement("p");
-    empty.className = "empty";
-    empty.textContent = "No nodes discovered yet.";
-    list.append(empty);
+    if (!list.querySelector(".empty")) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "No nodes discovered yet.";
+      list.append(empty);
+    }
     return;
   }
+  list.querySelector(".empty")?.remove();
   for (const node of state.nodes) {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = `node-card${selected === node.mac ? " selected" : ""}`;
-    card.addEventListener("click", () => choose(node.mac));
-    const identity = document.createElement("span");
-    const name = document.createElement("span");
-    name.className = "node-name";
-    const dot = document.createElement("span");
-    dot.className = `status-dot${node.online ? "" : " offline"}`;
-    name.append(dot, document.createTextNode(labels[node.mac] || node.mac));
-    const ip = document.createElement("span");
-    ip.className = "node-detail";
-    ip.textContent = labels[node.mac] ? `${node.mac} · ${node.ip}` : `IP ${node.ip}`;
-    identity.append(name, document.createElement("br"), ip);
+    let card = cards.get(node.mac);
+    if (!card) {
+      card = document.createElement("button");
+      card.type = "button";
+      card.className = "node-card";
+      card.addEventListener("click", () => choose(node.mac));
+      const identity = document.createElement("span");
+      const name = document.createElement("span");
+      name.className = "node-name";
+      const dot = document.createElement("span");
+      dot.className = "status-dot";
+      name.append(dot, document.createTextNode(""));
+      const ip = document.createElement("span");
+      ip.className = "node-detail";
+      identity.append(name, document.createElement("br"), ip);
+      card.append(identity, metric("RSSI", ""), metric("RTT", ""), metric("LAST SEEN", ""));
+      cards.set(node.mac, card);
+      list.append(card);
+    }
+    card.classList.toggle("selected", selected === node.mac);
+    card.querySelector(".status-dot").classList.toggle("offline", !node.online);
+    card.querySelector(".node-name").lastChild.textContent = labels[node.mac] || node.mac;
+    card.querySelector(".node-detail").textContent = labels[node.mac] ? `${node.mac} · ${node.ip}` : `IP ${node.ip}`;
     const age = Math.max(0, Math.floor((Date.now() - node.lastSeen) / 1000));
     const rtt = node.rttState === "received" ? `${node.rtt} ms` : node.rttState === "timeout" ? "timeout" : "—";
-    card.append(identity, metric("RSSI", `${node.rssi} dBm`), metric("RTT", rtt),
-      metric(node.online ? "LAST SEEN" : "NOT SEEN", `${age} s`));
-    list.append(card);
+    const metrics = card.querySelectorAll(".node-metric");
+    metrics[0].lastChild.textContent = `${node.rssi} dBm`;
+    metrics[1].lastChild.textContent = rtt;
+    metrics[2].firstChild.textContent = node.online ? "LAST SEEN" : "NOT SEEN";
+    metrics[2].lastChild.textContent = `${age} s`;
   }
 }
 
@@ -321,11 +346,16 @@ $("connect").addEventListener("click", async () => {
   if (!name || !address) return message("Choose a network interface first.", true);
   $("connect").disabled = true;
   message("Connecting to the selected network…");
+  const changed = !state.network || state.network.name !== name || state.network.address !== address;
   try {
     await post("/api/network", { name, address });
-    selected = null;
-    soundKey = "";
-    modeKey = "";
+    if (changed) {
+      selected = null;
+      soundDirty.clear();
+      soundKey = "";
+      modeKey = "";
+      render();
+    }
     message("Discovering nodes on the selected network…");
   } catch (error) {
     message(error.message, true);
@@ -351,10 +381,12 @@ $("save-label").addEventListener("click", () => {
 for (const name of soundNames) {
   $(name).addEventListener("input", () => {
     soundDirty.add(name);
+    soundEdits[name]++;
     syncSoundSlider(name);
   });
   $(`${name}-slider`).addEventListener("input", () => {
     soundDirty.add(name);
+    soundEdits[name]++;
     $(name).value = $(`${name}-slider`).value;
     syncSoundSlider(name);
   });
@@ -380,14 +412,21 @@ document.querySelectorAll("[data-action]").forEach((button) => {
       value = action === "level" ? soundValue / 100 : soundValue;
     }
     const mac = selected;
+    const edits = { ...soundEdits };
     button.dataset.pending = "true";
     button.disabled = true;
     result(`Sending ${actionLabel}…`);
     try {
-      await post("/api/command", { mac, command: action, value });
+      const response = await post("/api/command", { mac, command: action, value });
       if (selected === mac) {
-        if (soundNames.includes(action) && Number($(action).value) === soundValue) soundDirty.delete(action);
-        result(`${actionLabel}: accepted by ${mac}.`);
+        if (!response.warning && (soundNames.includes(action) || action === "sound-get")) {
+          for (const name of action === "sound-get" ? soundNames : [action]) {
+            if (soundEdits[name] === edits[name]) soundDirty.delete(name);
+          }
+          soundKey = "";
+          renderControls();
+        }
+        result(response.warning ? `${actionLabel}: ${response.warning}` : `${actionLabel}: accepted by ${mac}.`, Boolean(response.warning));
       }
     } catch (error) {
       if (selected === mac) result(`${actionLabel}: ${error.message}`, true);

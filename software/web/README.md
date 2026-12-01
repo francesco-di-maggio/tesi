@@ -42,7 +42,9 @@ cannot currently be read back. Acknowledgements indicate acceptance, not
 confirmed sound output. Microphone, battery and recording are not implemented.
 Pitch, timbre and volume can be adjusted with sliders or number fields.
 Click Set to send a value. Volume is 0–100% of the firmware's digital maximum,
-not measured loudness or sound pressure. Show mode restores the LED mode
+not measured loudness or sound pressure. Read sound settings replaces unsent
+sound edits. If a setting is accepted but its refresh fails, the workspace
+reports the uncertainty and retains the edit. Show mode restores the LED mode
 indicator after setting a manual color.
 Trigger peer event plays locally and sends a peer event, like Key1. It requires
 node protocol 2; already-flashed protocol 1 nodes need a firmware update.

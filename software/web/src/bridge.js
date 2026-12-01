@@ -129,7 +129,12 @@ export class Bridge extends EventEmitter {
         this.log(`Node not seen: ${node.mac}`);
       }
     }
-    this.send("/tesi/v3/discover", [int(port)], this.network.broadcast).catch((error) => {
+    this.send("/tesi/v3/discover", [int(port)], this.network.broadcast).then(() => {
+      if (generation === this.generation && this.error?.startsWith("Discovery failed:")) {
+        this.error = null;
+        this.update();
+      }
+    }).catch((error) => {
       if (generation === this.generation) {
         this.error = `Discovery failed: ${error.message}`;
         this.update();
@@ -159,6 +164,7 @@ export class Bridge extends EventEmitter {
     this.pings.set(node.mac, { id, started, timer });
     this.send("/tesi/v3/ping", [int(this.socket.address().port), int(id)], node.ip).catch((error) => {
       clearTimeout(timer);
+      if (this.pings.get(node.mac)?.id !== id) return;
       this.pings.delete(node.mac);
       node.rtt = null;
       node.rttState = "error";
@@ -168,10 +174,14 @@ export class Bridge extends EventEmitter {
 
   subscribe(node) {
     node.subscriptionAttempt = Date.now();
+    const generation = this.generation;
+    const revision = node.revision;
     this.command(node.mac, "subscribe", 1).then(() => {
+      if (generation !== this.generation || revision !== node.revision) return;
       node.eventsStatus = "subscribed";
       this.update();
     }).catch((error) => {
+      if (generation !== this.generation || revision !== node.revision) return;
       node.eventsStatus = `unavailable: ${error.message}`;
       this.update();
     });
@@ -187,10 +197,15 @@ export class Bridge extends EventEmitter {
     if (node.queued >= 32) throw new Error("Too many pending commands for this node");
     node.queued++;
     const generation = this.generation;
+    const revision = node.revision;
     const run = async () => {
       const delay = Math.max(0, 60 - (performance.now() - node.lastCommand));
       if (delay) await sleep(delay);
       if (generation !== this.generation || !this.socket) throw new Error("Network disconnected");
+      if (revision !== node.revision || Date.now() - node.lastSeen >= OFFLINE_MS) {
+        throw new Error("Node is not currently reachable");
+      }
+      if (name === "peer-trigger" && node.protocol < 2) throw new Error("Peer trigger requires node protocol 2");
       node.lastCommand = performance.now();
       const id = this.nextId();
       const reply = new Promise((resolve, reject) => {
@@ -198,7 +213,7 @@ export class Bridge extends EventEmitter {
           this.pending.delete(id);
           reject(new Error("No complete reply from node"));
         }, 1800);
-        this.pending.set(id, { mac, name, resolve, reject, timer, acknowledged: false, soundReceived: false });
+        this.pending.set(id, { mac, name, resolve, reject, timer, acknowledged: false, sound: null });
       });
       this.send(address, [str(mac), int(this.socket.address().port), int(id), ...args], node.ip).catch((error) => {
         const pending = this.pending.get(id);
@@ -240,10 +255,24 @@ export class Bridge extends EventEmitter {
       const returned = node && (Date.now() - node.lastSeen >= OFFLINE_MS || node.ip !== remote.address);
       const seenAgain = node && node.notSeen;
       if (!node) {
-        node = { mac, queue: Promise.resolve(), queued: 0, lastCommand: 0,
+        node = { mac, queue: Promise.resolve(), queued: 0, lastCommand: 0, revision: 0,
           subscriptionAttempt: 0, eventsStatus: "pending", rtt: null, rttState: "pending", sound: null,
           notSeen: false };
         this.nodes.set(mac, node);
+      }
+      if (restarted || returned) {
+        node.revision++;
+        for (const [id, pending] of this.pending) {
+          if (pending.mac !== mac) continue;
+          clearTimeout(pending.timer);
+          this.pending.delete(id);
+          pending.reject(new Error("Node restarted or changed connection"));
+        }
+        const ping = this.pings.get(mac);
+        if (ping) clearTimeout(ping.timer);
+        this.pings.delete(mac);
+        node.rtt = null;
+        node.rttState = "pending";
       }
       [node.ip, node.firmware, node.protocol, node.rssi, node.mode, node.muted, node.uptime] = values.slice(1);
       node.lastSeen = Date.now();
@@ -252,7 +281,13 @@ export class Bridge extends EventEmitter {
         node.sound = null;
         node.eventsStatus = "pending";
         this.subscribe(node);
-        this.command(mac, "sound-get").catch((error) => this.log(`Sound state unavailable for ${mac}: ${error.message}`));
+        const generation = this.generation;
+        const revision = node.revision;
+        this.command(mac, "sound-get").catch((error) => {
+          if (generation === this.generation && revision === node.revision) {
+            this.log(`Sound state unavailable for ${mac}: ${error.message}`);
+          }
+        });
       }
       if (isNew) this.log(`Node discovered: ${mac}`);
       else if (seenAgain) this.log(`Node seen again: ${mac}`);
@@ -264,26 +299,35 @@ export class Bridge extends EventEmitter {
     if (packet.address === "/tesi/v3/ack" && types === "string,integer,integer") {
       const pending = this.pending.get(values[1]);
       if (!pending || pending.mac !== mac) return;
-      if (values[2] === 0 && pending.name === "sound-get" && !pending.soundReceived) {
+      if (values[2] === 0 && pending.name === "sound-get" && !pending.sound) {
         pending.acknowledged = true;
       } else {
         clearTimeout(pending.timer);
         this.pending.delete(values[1]);
-        if (values[2] === 0) pending.resolve();
+        if (values[2] === 0) {
+          if (pending.name === "sound-get") {
+            node.sound = pending.sound;
+            this.update();
+          }
+          pending.resolve();
+        }
         else pending.reject(new Error(values[2] === 1 ? "Node rejected value" :
           values[2] === 2 ? "Node unavailable" : `Unknown acknowledgement result ${values[2]}`));
       }
     } else if (packet.address === "/tesi/v3/sound" && types === "string,integer,float,float,float") {
       const pending = this.pending.get(values[1]);
       if (!pending || pending.mac !== mac || pending.name !== "sound-get") return;
-      node.sound = { pitch: values[2], timbre: values[3], level: values[4] };
-      pending.soundReceived = true;
+      if (!Number.isFinite(values[2]) || values[2] < 80 || values[2] > 2000 ||
+          !Number.isFinite(values[3]) || values[3] < 0 || values[3] > 1 ||
+          !Number.isFinite(values[4]) || values[4] < 0 || values[4] > 1) return;
+      pending.sound = { pitch: values[2], timbre: values[3], level: values[4] };
       if (pending.acknowledged) {
         clearTimeout(pending.timer);
         this.pending.delete(values[1]);
+        node.sound = pending.sound;
+        this.update();
         pending.resolve();
       }
-      this.update();
     } else if (packet.address === "/tesi/v3/button" && types === "string,integer") {
       this.log(`${mac}: button ${values[1]} pressed`, { kind: "button", mac, button: values[1] });
     } else if (packet.address === "/tesi/v3/pong" && types === "string,integer") {

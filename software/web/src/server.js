@@ -35,12 +35,14 @@ function json(response, status, body) {
 
 async function body(request) {
   if (!request.headers["content-type"]?.startsWith("application/json")) throw new Error("Expected JSON");
-  let text = "";
+  const chunks = [];
+  let length = 0;
   for await (const chunk of request) {
-    text += chunk;
-    if (text.length > 4096) throw new Error("Request too large");
+    length += chunk.length;
+    if (length <= 4096) chunks.push(chunk);
   }
-  return JSON.parse(text);
+  if (length > 4096) throw new Error("Request too large");
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
 const server = http.createServer(async (request, response) => {
@@ -74,19 +76,17 @@ const server = http.createServer(async (request, response) => {
   }
   if (request.method === "POST" && pathname === "/api/network") {
     if (connecting) return json(response, 409, { error: "Network connection already in progress" });
+    connecting = true;
     try {
       const input = await body(request);
       const network = interfaces().find((entry) => entry.name === input.name && entry.address === input.address);
       if (!network) return json(response, 400, { error: "Network interface is no longer available" });
-      connecting = true;
-      try {
-        await bridge.connect(network);
-      } finally {
-        connecting = false;
-      }
+      await bridge.connect(network);
       json(response, 200, { ok: true });
     } catch (error) {
       json(response, 400, { error: error.message });
+    } finally {
+      connecting = false;
     }
     return;
   }
@@ -98,10 +98,16 @@ const server = http.createServer(async (request, response) => {
       }
       await bridge.command(input.mac, input.command, input.value);
       bridge.log(`${input.mac}: ${input.command} accepted`);
+      let warning;
       if (["pitch", "timbre", "level"].includes(input.command)) {
-        bridge.command(input.mac, "sound-get").catch((error) => bridge.log(`Sound state unavailable: ${error.message}`));
+        try {
+          await bridge.command(input.mac, "sound-get");
+        } catch (error) {
+          warning = `Accepted, but sound state could not be refreshed: ${error.message}`;
+          bridge.log(`Sound state unavailable: ${error.message}`);
+        }
       }
-      json(response, 200, { ok: true });
+      json(response, 200, { ok: true, ...(warning && { warning }) });
     } catch (error) {
       json(response, 400, { error: error.message });
     }
