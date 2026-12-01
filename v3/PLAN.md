@@ -1,8 +1,9 @@
 # TESI V3: OSC, monitoring and battery plan
 
 Status: early implementation and research proposal. The two-node demo uses a
-small private UDP peer-event format plus a separate read-only OSC discovery
-and status interface. Its relationship modes were exercised on two boards.
+small private UDP peer-event format plus a separate experimental OSC interface
+for discovery, status and selected controls. Its relationship modes were
+exercised on two boards.
 Keep that demo working while developing this plan; the startup audio burst
 remains unexplained. See the [README](README.md) for what works today.
 
@@ -29,9 +30,9 @@ below remain proposals, not a finalized address contract:
 |---|---|
 | Discovery | Request identification; each node responds by unicast with a stable node ID, optional human label, IP, MAC, firmware and protocol versions. Allow manual IP entry where broadcast is blocked. |
 | Status | Request current mode, mute, LED state, uptime and connection status. Return explicit unavailable/error states rather than fabricated values. |
-| Network health | Report RSSI in dBm to the connected access point, not distance or peer-to-peer RSSI. Measure round-trip time with a correlated request/reply and a monotonic clock at the requester; report timeout/loss separately. |
-| Controls | Set/query mute, relationship mode and LED color/brightness with bounded values; return the applied state or a clear error. Preserve safe audio levels and local button control. |
-| Events | Optionally send button and peer-event observations with node ID and a timestamp/sequence number. Define the clock and its limits; don't imply clocks are synchronized. |
+| Network health | RSSI and correlated ping/pong are implemented; an RTT display and timeout/loss reporting are still needed. RSSI is to the access point, not distance or peer-to-peer RSSI. |
+| Controls | Mute, relationship mode, LED override and basic sound controls are implemented; see the README for bounds and acknowledgement semantics. Broader state queries remain to be designed. |
+| Events | Opt-in button-press events are implemented; releases, peer observations and timestamps/sequence numbers remain to be designed. Define the clock and its limits; don't imply clocks are synchronized. |
 
 Use the [OSC 1.0 specification](https://opensoundcontrol.stanford.edu/spec-1_0.html):
 document exact addresses, direction, argument types, units, ranges, reply
@@ -154,12 +155,13 @@ freezing a large API prematurely.
 Keep one approachable Arduino sketch with focused modules underneath. Develop
 the current node rather than a separate all-in-one diagnostic firmware:
 
-1. Expose bounded LED control and button events, while resolving ownership of
-   the mode indicators. Add correlated network RTT after the monitor.
-2. Prototype a parameterized synthesizer with pitch, timbre and loudness
-   controls and a clear, safe gain range. Compare synthesis approaches by
-   listening, CPU load and expressiveness before choosing an engine. Keep
-   relationship behaviors independent of the sound engine.
+1. Exercise the bounded LED, button-event and correlated ping interface with
+   Max and Pd, including disconnects and subscription expiry. The requester
+   still needs an RTT display.
+2. Evaluate the initial bounded three-harmonic synthesizer and its pitch,
+   timbre and level controls. Compare approaches by listening, CPU load and
+   expressiveness before choosing a longer-term engine. Keep relationship
+   behaviors independent of sound generation.
 3. Investigate microphone input and level metering, then explicitly armed
    recording/playback if useful. Define buffer duration and memory limits,
    sample rate, dB reference and calibration before reporting levels.
@@ -168,3 +170,8 @@ the current node rather than a separate all-in-one diagnostic firmware:
    make recording state visible and handle stored audio as sensitive data.
 4. Test parameter changes, monitoring and recording under network load without
    blocking the audio task or interrupting autonomous node behavior.
+
+[Clessidra](https://github.com/francesco-di-maggio/clessidra) is a useful
+reference for separating audio core, hardware and UI, and for measuring
+audio CPU load. Its Daisy-specific implementation should not be assumed to
+transfer directly to the ESP32.

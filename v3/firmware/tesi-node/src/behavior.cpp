@@ -1,13 +1,18 @@
 #include "behavior.h"
 
-Behavior::Mode Behavior::nextMode() {
-    switch (mode_) {
-    case Mode::Echo: mode_ = Mode::Accumulate; break;
-    case Mode::Accumulate: mode_ = Mode::Independent; break;
-    case Mode::Independent: mode_ = Mode::Echo; break;
-    }
+void Behavior::setMode(Mode mode) {
+    if (mode_ == mode) return;
+    mode_ = mode;
     energy_ = 0.0f;
     hasEvent_ = false;
+}
+
+Behavior::Mode Behavior::nextMode() {
+    switch (mode_) {
+    case Mode::Echo: setMode(Mode::Accumulate); break;
+    case Mode::Accumulate: setMode(Mode::Independent); break;
+    case Mode::Independent: setMode(Mode::Echo); break;
+    }
     return mode_;
 }
 

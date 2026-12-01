@@ -7,6 +7,7 @@ public:
     enum class Mode : uint8_t { Echo, Accumulate, Independent };
 
     Mode mode() const { return mode_; }
+    void setMode(Mode mode);
     Mode nextMode();
     bool onPeerEvent(uint32_t nowMs, float &frequencyHz);
 

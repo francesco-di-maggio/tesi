@@ -1,10 +1,11 @@
 #include <AudioBoard.h>
-#include <Adafruit_NeoPixel.h>
+#include <math.h>
 
 #include "src/audio.h"
 #include "src/behavior.h"
+#include "src/led.h"
 #include "src/network.h"
-#include "src/osc_monitor.h"
+#include "src/osc_service.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -15,9 +16,11 @@ constexpr char WIFI_PASSWORD[] = "";
 
 namespace {
 constexpr unsigned long debounceMs = 100;
-Adafruit_NeoPixel ring(7, 38, NEO_RGB + NEO_KHZ800);
 Behavior behavior;
 bool muted = false;
+float localPitch = 440.0f;
+float soundTimbre = 0.0f;
+float soundLevel = 1.0f;
 unsigned long lastPress = 0;
 bool hasPressed = false;
 unsigned long lastModePress = 0;
@@ -37,17 +40,66 @@ void showMode() {
         count = 3;
         name = "Independent";
     }
-    ring.clear();
-    for (uint8_t i = 0; i < count; ++i) ring.setPixelColor(i, ring.Color(255, 255, 255));
-    ring.show();
+    ledShowMode(count);
     Serial.printf("Mode: %s\n", name);
+}
+
+bool setMuted(bool nextMuted) {
+    if (muted == nextMuted) return true;
+    if (!audioSetMuted(nextMuted)) return false;
+    muted = nextMuted;
+    Serial.println(muted ? "Muted" : "Unmuted");
+    return true;
+}
+
+OscResult applyControl(const OscControl &control) {
+    switch (control.type) {
+    case OscControlType::Mute:
+        if (control.values[0] < 0 || control.values[0] > 1) return OscResult::InvalidValue;
+        return setMuted(control.values[0] != 0) ? OscResult::Applied : OscResult::Unavailable;
+    case OscControlType::Mode:
+        if (control.values[0] < 0 || control.values[0] > 2) return OscResult::InvalidValue;
+        behavior.setMode(static_cast<Behavior::Mode>(control.values[0]));
+        showMode();
+        return OscResult::Applied;
+    case OscControlType::Led:
+        return ledSet(control.values[0], control.values[1], control.values[2],
+                      control.values[3], control.values[4])
+            ? OscResult::Applied : OscResult::InvalidValue;
+    case OscControlType::LedFollow:
+        ledFollowMode();
+        return OscResult::Applied;
+    case OscControlType::Subscribe:
+        return oscServiceSubscribe(control);
+    case OscControlType::Pitch:
+        if (!isfinite(control.value) || control.value < 80.0f || control.value > 2000.0f)
+            return OscResult::InvalidValue;
+        localPitch = control.value;
+        return OscResult::Applied;
+    case OscControlType::Timbre:
+    case OscControlType::Level: {
+        if (!isfinite(control.value) || control.value < 0.0f || control.value > 1.0f)
+            return OscResult::InvalidValue;
+        float nextTimbre = control.type == OscControlType::Timbre ? control.value : soundTimbre;
+        float nextLevel = control.type == OscControlType::Level ? control.value : soundLevel;
+        if (!audioSetSound(nextTimbre, nextLevel)) return OscResult::Unavailable;
+        soundTimbre = nextTimbre;
+        soundLevel = nextLevel;
+        return OscResult::Applied;
+    }
+    case OscControlType::Trigger:
+        return audioTrigger(localPitch, false) ? OscResult::Applied : OscResult::Unavailable;
+    case OscControlType::SoundGet:
+        return oscServiceSoundState(control, localPitch, soundTimbre, soundLevel)
+            ? OscResult::Applied : OscResult::Unavailable;
+    }
+    return OscResult::InvalidValue;
 }
 }
 
 void setup() {
     Serial.begin(115200);
-    ring.begin();
-    ring.setBrightness(8);
+    ledBegin();
     showMode();
     if (!audioBegin()) {
         Serial.println("Audio initialization failed");
@@ -58,8 +110,11 @@ void setup() {
 }
 
 void loop() {
-    oscMonitorPoll(behavior.mode(), muted);
-    if (networkPoll()) {
+    OscControl control{};
+    if (oscServicePoll(behavior.mode(), muted, control)) {
+        oscServiceReply(control, applyControl(control));
+    }
+    if (networkPollPeerEvent()) {
         float frequencyHz;
         if (behavior.onPeerEvent(static_cast<uint32_t>(millis()), frequencyHz)) {
             Serial.printf("Response: %.0f Hz\n", frequencyHz);
@@ -71,17 +126,15 @@ void loop() {
         if (!hasPressed || now - lastPress >= debounceMs) {
             hasPressed = true;
             lastPress = now;
+            oscServiceButtonPressed(1);
             Serial.println("Local event");
-            play(440.0f, false);
-            networkSendEvent();
+            play(localPitch, false);
+            networkSendPeerEvent();
         }
     }
     if (AudioBoard.keyPressed(2)) {
-        bool nextMuted = !muted;
-        if (audioSetMuted(nextMuted)) {
-            muted = nextMuted;
-            Serial.println(muted ? "Muted" : "Unmuted");
-        } else {
+        oscServiceButtonPressed(2);
+        if (!setMuted(!muted)) {
             Serial.println("Audio command queue full; mute unchanged");
         }
     }
@@ -90,6 +143,7 @@ void loop() {
         if (!hasModePress || now - lastModePress >= debounceMs) {
             hasModePress = true;
             lastModePress = now;
+            oscServiceButtonPressed(3);
             behavior.nextMode();
             showMode();
         }

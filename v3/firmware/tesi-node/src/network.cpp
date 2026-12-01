@@ -28,7 +28,7 @@ void networkBegin(const char *ssid, const char *password) {
     Serial.println("Connecting to Wi-Fi");
 }
 
-void networkSendEvent() {
+void networkSendPeerEvent() {
     if (!networkReady) return;
     IPAddress ip = WiFi.localIP();
     IPAddress mask = WiFi.subnetMask();
@@ -44,7 +44,7 @@ void networkSendEvent() {
     }
 }
 
-bool networkPoll() {
+bool networkPollPeerEvent() {
     if (!configured) return false;
     unsigned long now = millis();
     if (now - lastStatus >= 10000) {

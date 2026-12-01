@@ -15,6 +15,7 @@ int main() {
 
     assert(behavior.nextMode() == Behavior::Mode::Accumulate);
     assert(behavior.onPeerEvent(1000, frequency) && near(frequency, 660.0f));
+    behavior.setMode(Behavior::Mode::Accumulate);
     assert(behavior.onPeerEvent(1000, frequency) && near(frequency, 770.0f));
     assert(behavior.onPeerEvent(1000, frequency) && near(frequency, 880.0f));
     assert(behavior.onPeerEvent(1000, frequency) && near(frequency, 990.0f));

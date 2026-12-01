@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "synth.h"
 
 #include <Arduino.h>
 #include <AudioBoard.h>
@@ -13,10 +14,12 @@ constexpr int fadeSamples = sampleRate / 50;
 constexpr float outputLevel = 0.05f;
 constexpr int codecVolume = 50;
 
-enum class CommandType : uint8_t { Local, Remote, Mute, Unmute };
+enum class CommandType : uint8_t { Local, Remote, Mute, Unmute, Sound };
 struct Command {
     CommandType type;
     float frequencyHz;
+    float timbre;
+    float level;
 };
 QueueHandle_t commands;
 i2s_chan_handle_t tx;
@@ -27,6 +30,10 @@ void audioTask(void *) {
     int waitSamples = 0;
     float phase = 0.0f;
     float frequency = 440.0f;
+    float timbre = 0.0f;
+    float targetTimbre = 0.0f;
+    float level = 1.0f;
+    float targetLevel = 1.0f;
     bool muted = false;
 
     while (true) {
@@ -38,6 +45,9 @@ void audioTask(void *) {
                 waitSamples = 0;
             } else if (command.type == CommandType::Unmute) {
                 muted = false;
+            } else if (command.type == CommandType::Sound) {
+                targetTimbre = command.timbre;
+                targetLevel = command.level;
             } else if (!muted) {
                 frequency = command.frequencyHz;
                 waitSamples = command.type == CommandType::Remote ? sampleRate / 4 : 0;
@@ -47,13 +57,15 @@ void audioTask(void *) {
         }
 
         for (int i = 0; i < blockSize; ++i) {
+            timbre += (targetTimbre - timbre) * 0.001f;
+            level += (targetLevel - level) * 0.001f;
             float value = 0.0f;
             if (waitSamples > 0) {
                 --waitSamples;
             } else if (!muted && position < soundSamples) {
                 float fadeIn = min(1.0f, static_cast<float>(position) / fadeSamples);
                 float fadeOut = min(1.0f, static_cast<float>(soundSamples - 1 - position) / fadeSamples);
-                value = sinf(phase) * outputLevel * min(fadeIn, fadeOut);
+                value = synthSample(phase, timbre) * outputLevel * level * min(fadeIn, fadeOut);
                 phase += 2.0f * PI * frequency / sampleRate;
                 if (phase >= 2.0f * PI) phase -= 2.0f * PI;
                 ++position;
@@ -112,11 +124,16 @@ bool audioBegin() {
 }
 
 bool audioTrigger(float frequencyHz, bool remote) {
-    Command command{remote ? CommandType::Remote : CommandType::Local, frequencyHz};
+    Command command{remote ? CommandType::Remote : CommandType::Local, frequencyHz, 0.0f, 0.0f};
     return xQueueSend(commands, &command, 0) == pdTRUE;
 }
 
 bool audioSetMuted(bool muted) {
-    Command command{muted ? CommandType::Mute : CommandType::Unmute, 0.0f};
+    Command command{muted ? CommandType::Mute : CommandType::Unmute, 0.0f, 0.0f, 0.0f};
+    return xQueueSend(commands, &command, 0) == pdTRUE;
+}
+
+bool audioSetSound(float timbre, float level) {
+    Command command{CommandType::Sound, 0.0f, timbre, level};
     return xQueueSend(commands, &command, 0) == pdTRUE;
 }

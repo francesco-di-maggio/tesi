@@ -3,9 +3,18 @@
 Early C++ experiment for the Waveshare ESP32-S3-AUDIO-Board. The same firmware
 runs on each node: Key1 plays a short local sound and sends an event to other
 nodes on the local network; Key2 toggles local mute. Key3 changes how this node
-responds to other nodes. Nodes work locally without Wi-Fi.
+responds to other nodes. Nodes work locally without Wi-Fi. An experimental
+OSC interface can monitor and control individual nodes on a private network.
 
 See the [V3 plan](PLAN.md) for proposed OSC, monitoring, web and battery work.
+
+## Firmware modules
+
+The sketch connects local buttons, peer events and OSC commands. `network`
+handles Wi-Fi and peer UDP events; `osc_service` handles OSC over a separate
+UDP port, with `osc_packet` checking incoming packet bounds and format.
+`behavior` defines peer relationships, `led` controls the ring, `synth`
+generates the waveform, and `audio` owns the I2S output task.
 
 ## Relationships
 
@@ -60,7 +69,7 @@ messages are not encrypted. There is no internet control or retransmission yet.
 
 ## OSC monitor
 
-The read-only OSC monitor uses UDP port **42101**, independently of peer
+The OSC interface uses UDP port **42101**, independently of peer
 events. Open either [`monitor/tesi-v3-monitor.maxpat`](monitor/tesi-v3-monitor.maxpat)
 or [`monitor/tesi-v3-monitor.pd`](monitor/tesi-v3-monitor.pd), not both at once:
 both listen on local UDP port **42102**. Connect the computer to the same
@@ -80,14 +89,57 @@ This is a deliberately small, provisional OSC 1.0 subset, not V2-compatible:
 |---|---|---|
 | Client → node | `/tesi/v3/discover` `i` | Reply UDP port, 1024–65535. Send to port 42101; nodes reply to the requester's IP on that port. |
 | Node → client | `/tesi/v3/status` `sssiiiii` | MAC/node ID, IP, firmware label, protocol version, Wi-Fi RSSI in dBm, mode, mute, uptime in seconds. Mode: 0 Echo, 1 Accumulate, 2 Independent. Mute: 0 off, 1 on. |
+| Client → node | `/tesi/v3/ping` `ii` | Reply port and client-chosen sequence number. |
+| Node → client | `/tesi/v3/pong` `si` | MAC and sequence. Measure RTT at the requester using a monotonic clock; a missing reply is a timeout. |
 
-The request must be exactly one OSC message with the specified type; bundles,
-wildcards and extra arguments are not supported. Replies are rate-limited to
-one per 200 ms per node; repeated requests may be dropped. RSSI describes the
+Packets must contain exactly one OSC message, up to 128 bytes and eight
+arguments, with the specified types; bundles, wildcard dispatch and extra
+arguments are not supported. Discovery and ping share a rate limit of one
+reply per 200 ms per node; repeated requests may be dropped. RSSI describes the
 node's link to its access point, not its distance from another node. Mode and
 mute report the node's local state. The LED count currently indicates mode.
-There is no RTT, OSC control, button telemetry or microphone monitoring yet.
 Use only a trusted private network: OSC is unauthenticated and unencrypted.
+
+### OSC control
+
+The basic [`monitor/tesi-v3-controls.maxpat`](monitor/tesi-v3-controls.maxpat)
+contains editable examples. Replace `NODE-MAC` with the target's MAC from the
+monitor. It receives on port 42103 and can run alongside the monitor. In Pd,
+use `oscformat` with the same addresses and explicit argument types.
+
+Every command below starts with `sii`: target MAC string, reply port and
+client-chosen request ID. The node only acts on its own MAC, even when a
+command is broadcast. It replies to the requester's IP and chosen port with
+`/tesi/v3/ack` `sii`: MAC, request ID, result (0 accepted, 1 invalid value,
+2 unavailable). An audio command is accepted when queued, not when sound is
+confirmed. UDP delivery is not guaranteed. Commands are limited to one every
+20 ms per node; clients should handle timeouts rather than assume success.
+
+| Address | Full types | Additional arguments |
+|---|---|---|
+| `/tesi/v3/mute/set` | `siii` | 0 unmute, 1 mute. |
+| `/tesi/v3/mode/set` | `siii` | 0 Echo, 1 Accumulate, 2 Independent. |
+| `/tesi/v3/led/set` | `siiiiiii` | Index 0–6, or -1 for all; red, green, blue 0–255; global brightness 0–32. |
+| `/tesi/v3/led/follow` | `sii` | Restore the local mode indicator. |
+| `/tesi/v3/sound/pitch` | `siif` | Local pitch in Hz, 80.0–2000.0. |
+| `/tesi/v3/sound/timbre` | `siif` | Harmonic mix, 0.0–1.0. |
+| `/tesi/v3/sound/level` | `siif` | Digital level relative to the existing low maximum, 0.0–1.0. |
+| `/tesi/v3/sound/trigger` | `sii` | Play the local pitch without sending a peer event; respects mute. |
+| `/tesi/v3/sound/get` | `sii` | Also returns `/tesi/v3/sound` `sifff`: MAC, request ID, pitch, timbre and level. |
+| `/tesi/v3/events/subscribe` | `siii` | 1 subscribes or renews; 0 unsubscribes. |
+
+Use OSC floats for pitch, timbre and level (for example `0.5`, not `0`).
+Manual LED control overrides mode indication until `led/follow`; changing mode
+still affects behavior while the indicator is overridden. Brightness applies
+to the whole ring. Sound parameters and LED state reset on reboot. Timbre and
+level are smoothed in the audio task; the normalized three-harmonic synth
+does not exceed the previous fixed digital peak. Actual speaker loudness is
+not calibrated. Peer responses retain their relationship-mode pitches.
+
+An event subscription lasts 30 seconds and is cleared on disconnect; renew it
+before expiry. Each node supports up to four requester-IP/port pairs. Accepted
+button presses produce `/tesi/v3/button` `si`: MAC and button number 1–3.
+Release events and microphone monitoring/recording are not implemented.
 
 ## Verify
 
@@ -103,5 +155,7 @@ The behavior rules can also be checked without hardware:
 
 ```sh
 c++ -std=c++11 v3/tests/behavior_test.cpp v3/firmware/tesi-node/src/behavior.cpp -o /tmp/tesi-behavior-test && /tmp/tesi-behavior-test
-c++ -std=c++11 v3/tests/osc_request_test.cpp v3/firmware/tesi-node/src/osc_request.cpp -o /tmp/tesi-osc-test && /tmp/tesi-osc-test
+c++ -std=c++11 v3/tests/osc_packet_test.cpp v3/firmware/tesi-node/src/osc_packet.cpp -o /tmp/tesi-osc-test && /tmp/tesi-osc-test
+c++ -std=c++11 v3/tests/synth_test.cpp v3/firmware/tesi-node/src/synth.cpp -o /tmp/tesi-synth-test && /tmp/tesi-synth-test
+c++ -std=c++11 -I v3/tests/stubs v3/tests/led_test.cpp v3/firmware/tesi-node/src/led.cpp -o /tmp/tesi-led-test && /tmp/tesi-led-test
 ```
