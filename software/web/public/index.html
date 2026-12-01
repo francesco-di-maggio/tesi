@@ -38,9 +38,13 @@
             <h2>Overview</h2>
             <span id="count" class="badge">0 nodes</span>
           </div>
-          <p class="explanation">Drag nodes to arrange them. Positions are manual and reset on reload; they do not represent location or peer links.</p>
+          <p class="explanation">Arrange nodes manually; positions do not represent location or peer links.</p>
           <div id="space" class="space" aria-label="Manual node arrangement">
             <p id="space-empty" class="space-empty">Discovered nodes appear here.</p>
+          </div>
+          <div class="layout-actions">
+            <button type="button" id="reset-layout">Reset layout</button>
+            <span id="layout-status" class="caption" role="status" aria-live="polite">Layout is saved in this browser.</span>
           </div>
         </section>
 

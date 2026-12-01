@@ -9,6 +9,21 @@ const positions = new Map();
 const markers = new Map();
 let labels = {};
 try {
+  const saved = JSON.parse(localStorage.getItem("tesi-node-positions") ?? "{}");
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error("Invalid saved layout");
+  for (const [mac, position] of Object.entries(saved)) {
+    if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y) ||
+        position.x < 8 || position.x > 92 || position.y < 8 || position.y > 92) {
+      throw new Error("Invalid saved layout");
+    }
+    positions.set(mac, { x: position.x, y: position.y });
+  }
+} catch (error) {
+  positions.clear();
+  $("layout-status").textContent = `Could not read saved layout: ${error.message}`;
+  $("layout-status").classList.add("error");
+}
+try {
   const saved = JSON.parse(localStorage.getItem("tesi-node-labels") ?? "{}");
   if (saved && typeof saved === "object" && !Array.isArray(saved)) labels = saved;
 } catch (error) {
@@ -55,8 +70,19 @@ function renderInterfaces() {
   for (const item of state.interfaces) {
     $("network").add(new Option(`${item.name} · ${item.address}`, `${item.name}|${item.address}`));
   }
-  if ([...$("network").options].some((option) => option.value === previous)) $("network").value = previous;
+  if (previous && [...$("network").options].some((option) => option.value === previous)) $("network").value = previous;
   else if (state.network) $("network").value = `${state.network.name}|${state.network.address}`;
+}
+
+function savePositions() {
+  try {
+    localStorage.setItem("tesi-node-positions", JSON.stringify(Object.fromEntries(positions)));
+    $("layout-status").textContent = "Layout saved in this browser.";
+    $("layout-status").classList.remove("error");
+  } catch (error) {
+    $("layout-status").textContent = `Could not save layout: ${error.message}`;
+    $("layout-status").classList.add("error");
+  }
 }
 
 function nodePosition(mac, index) {
@@ -100,8 +126,8 @@ function addMarker(node, index) {
     positions.set(node.mac, position);
     moveMarker(marker, position);
   });
-  marker.addEventListener("pointerup", () => { start = null; });
-  marker.addEventListener("pointercancel", () => { start = null; dragged = false; });
+  marker.addEventListener("pointerup", () => { if (dragged) savePositions(); start = null; });
+  marker.addEventListener("pointercancel", () => { if (dragged) savePositions(); start = null; dragged = false; });
   marker.addEventListener("click", () => {
     if (dragged) { dragged = false; return; }
     choose(node.mac);
@@ -114,6 +140,7 @@ function addMarker(node, index) {
     position.x = Math.max(8, Math.min(92, position.x + moves[event.key][0]));
     position.y = Math.max(8, Math.min(92, position.y + moves[event.key][1]));
     moveMarker(marker, position);
+    savePositions();
   });
   $("space").append(marker);
   markers.set(node.mac, marker);
@@ -122,7 +149,7 @@ function addMarker(node, index) {
 function renderSpace() {
   const current = new Set(state.nodes.map((node) => node.mac));
   for (const [mac, marker] of markers) {
-    if (!current.has(mac)) { marker.remove(); markers.delete(mac); positions.delete(mac); }
+    if (!current.has(mac)) { marker.remove(); markers.delete(mac); }
   }
   state.nodes.forEach((node, index) => {
     if (!markers.has(node.mac)) addMarker(node, index);
@@ -229,6 +256,22 @@ function render() {
   renderControls();
   renderEvents();
 }
+
+$("reset-layout").addEventListener("click", () => {
+  try {
+    localStorage.removeItem("tesi-node-positions");
+    positions.clear();
+    state.nodes.forEach((node, index) => {
+      const marker = markers.get(node.mac);
+      if (marker) moveMarker(marker, nodePosition(node.mac, index));
+    });
+    $("layout-status").textContent = "Layout reset.";
+    $("layout-status").classList.remove("error");
+  } catch (error) {
+    $("layout-status").textContent = `Could not reset layout: ${error.message}`;
+    $("layout-status").classList.add("error");
+  }
+});
 
 $("connect").addEventListener("click", async () => {
   const [name, address] = $("network").value.split("|");

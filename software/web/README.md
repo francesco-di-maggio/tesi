@@ -4,6 +4,12 @@ An experimental, optional computer-hosted monitor and controller for the
 [AudioBoard node](../../firmware/waveshare-esp32-s3-audio-board/README.md).
 The nodes continue to interact without it. It does not control Feather nodes.
 
+The workspace is the monitoring and control layer for a possible future
+design assistant. An assistant could propose node settings or firmware
+changes for review, but is not implemented. Room recording and
+proximity-based behaviour require capabilities the current node does not
+provide.
+
 ## Start
 
 Requires Node.js 20 or later. From this directory:
@@ -20,8 +26,9 @@ node in the list or diagram to control it. Stop the service with Ctrl-C.
 Set `PORT` before starting if 8765 is already in use.
 
 The diagram is a manually arranged workspace, not a location estimate or
-observed peer topology. Drag nodes or use arrow keys; positions reset on page
-reload. Optional labels are stored in the browser, not on the boards.
+observed peer topology. Drag nodes or use arrow keys. Positions and optional
+labels are stored in this browser, not on the boards; Reset layout clears
+saved positions.
 
 Discovery runs every three seconds. A node not seen for ten seconds is marked
 as not seen, not definitively offline. RSSI is the node-to-access-point
