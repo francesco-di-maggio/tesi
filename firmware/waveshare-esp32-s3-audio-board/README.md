@@ -103,9 +103,11 @@ Use only a trusted private network: OSC is unauthenticated and unencrypted.
 ### OSC control
 
 The basic [`tesi-v3-controls.maxpat`](../../software/max/tesi-v3-controls.maxpat)
-contains editable examples. Replace `NODE-MAC` with the target's MAC from the
-monitor. It receives on port 42103 and can run alongside the monitor. In Pd,
-use `oscformat` with the same addresses and explicit argument types.
+contains editable examples. Replace the two placeholder messages with MACs
+from the monitor: unlock the patch, edit the MACs,
+lock it and click one to select the target. Then click a command. It receives
+on port 42103 and can run alongside the monitor. In Pd, use `oscformat` with
+the same addresses and explicit argument types.
 
 Every command below starts with `sii`: target MAC string, reply port and
 client-chosen request ID. The node only acts on its own MAC, even when a
