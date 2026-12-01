@@ -82,10 +82,13 @@ export function mountMap({ choose }) {
     marker.style.setProperty("--node-color", colorFor(node.mac));
     moveMarker(marker, nodePosition(node.mac, index));
     let start = null;
+    let grab = { x: 0, y: 0 };
     let dragged = false;
     marker.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       start = { x: event.clientX, y: event.clientY };
+      const rect = marker.getBoundingClientRect();
+      grab = { x: event.clientX - (rect.left + rect.width / 2), y: event.clientY - (rect.top + rect.height / 2) };
       dragged = false;
       marker.setPointerCapture(event.pointerId);
     });
@@ -94,7 +97,10 @@ export function mountMap({ choose }) {
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) dragged = true;
       if (!dragged) return;
       const rect = space.getBoundingClientRect();
-      const position = { x: clamp((event.clientX - rect.left) / rect.width * 100), y: clamp((event.clientY - rect.top) / rect.height * 100) };
+      const position = {
+        x: clamp((event.clientX - grab.x - rect.left) / rect.width * 100),
+        y: clamp((event.clientY - grab.y - rect.top) / rect.height * 100)
+      };
       positions.set(node.mac, position);
       moveMarker(marker, position);
       scheduleLinks();
