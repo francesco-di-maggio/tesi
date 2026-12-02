@@ -18,10 +18,12 @@ function describe(event) {
   return event.mac && event.message.startsWith(`${event.mac}: `) ? event.message.slice(event.mac.length + 2) : event.message;
 }
 
-export function mountActivity() {
+export function mountActivity({ clear }) {
   const list = $("events");
   let filter = "all";
   let renderedKey = "";
+
+  $("clear-activity").addEventListener("click", () => clear("activity"));
 
   document.querySelectorAll("[data-filter]").forEach((button) => {
     button.addEventListener("click", () => {

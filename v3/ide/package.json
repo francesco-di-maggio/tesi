@@ -12,5 +12,8 @@
   },
   "dependencies": {
     "osc-min": "^2.1.2"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
   }
 }

@@ -8,10 +8,11 @@ const CONNECTOR = "rgba(142, 150, 163, 0.75)";
 const PLOT = { left: 108, right: 20, top: 14, bottom: 28 };
 const HIT_RADIUS = 11;
 
-export function mountTimeline() {
+export function mountTimeline({ clear }) {
   const canvas = $("timeline");
   const tip = $("timeline-tip");
   let hits = [];
+  $("clear-interaction").addEventListener("click", () => clear("interaction"));
 
   function renderLinks() {
     const rows = [...store.state.links].sort((a, b) => b.last - a.last).map((link) =>

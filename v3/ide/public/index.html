@@ -18,8 +18,8 @@
       <span class="brand-sub">IDE</span>
     </div>
     <div class="titlebar-actions">
-      <label class="visually-hidden" for="network">Network interface</label>
-      <select id="network"><option value="">Choose a network</option></select>
+      <span id="connect-note" class="connect-note" role="status" aria-live="polite"></span>
+      <span class="select"><select id="network" aria-label="Network interface"><option value="">Choose a network</option></select></span>
       <button id="connect" type="button" class="primary">Connect</button>
     </div>
   </header>
@@ -69,11 +69,14 @@
           <div id="chart-legend" class="legend" role="group" aria-label="Nodes"></div>
           <span class="grow"></span>
           <label>Window
-            <select id="chart-window">
-              <option value="60000">1 min</option>
-              <option value="300000" selected>5 min</option>
-            </select>
+            <span class="select">
+              <select id="chart-window">
+                <option value="60000">1 min</option>
+                <option value="300000" selected>5 min</option>
+              </select>
+            </span>
           </label>
+          <button type="button" id="clear-telemetry" title="Forget the recorded RSSI, RTT, heap and temperature samples">Clear history</button>
         </div>
         <div class="chart-grid">
           <figure class="chart">
@@ -103,12 +106,15 @@
           <span class="key"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 2L10.5 2L6 10.5z" fill="currentColor"></path></svg>Peer event heard</span>
           <span class="grow"></span>
           <label>Window
-            <select id="timeline-window">
-              <option value="30000">30 s</option>
-              <option value="60000" selected>1 min</option>
-              <option value="300000">5 min</option>
-            </select>
+            <span class="select">
+              <select id="timeline-window">
+                <option value="30000">30 s</option>
+                <option value="60000" selected>1 min</option>
+                <option value="300000">5 min</option>
+              </select>
+            </span>
           </label>
+          <button type="button" id="clear-interaction" title="Forget the recorded events and observed links">Clear</button>
         </div>
         <div class="timeline-wrap">
           <canvas id="timeline" role="img" aria-label="Timeline of button presses, tones and peer events per node"></canvas>
@@ -132,6 +138,7 @@
           <button type="button" data-filter="command" aria-pressed="false">Commands</button>
           <button type="button" data-filter="system" aria-pressed="false">System</button>
         </div>
+        <button type="button" id="clear-activity" class="toggle" title="Clear the activity log">Clear</button>
         <button type="button" id="panel-toggle" class="toggle" aria-expanded="true" aria-controls="events">Collapse</button>
       </div>
       <ol id="events" class="events"></ol>
@@ -161,20 +168,19 @@
         <details class="section" open>
           <summary>Behavior</summary>
           <div class="section-body">
-            <div class="field">
+            <div class="field" data-control="mode">
               <label for="mode">Relationship mode</label>
-              <div class="row">
+              <span class="select">
                 <select id="mode">
                   <option value="0">Echo</option>
                   <option value="1">Accumulate</option>
                   <option value="2">Independent</option>
                 </select>
-                <button type="button" data-action="mode">Set mode</button>
-              </div>
+              </span>
             </div>
-            <div class="row split">
-              <button type="button" data-action="mute" data-value="1">Mute</button>
-              <button type="button" data-action="mute" data-value="0">Unmute</button>
+            <div class="switch-row" data-control="mute">
+              <span id="mute-label">Mute</span>
+              <button type="button" role="switch" id="mute" class="switch" aria-checked="false" aria-labelledby="mute-label"><span class="knob"></span></button>
             </div>
             <button type="button" data-action="peer-trigger" id="peer-trigger">Trigger peer event</button>
             <p id="peer-requirement" class="hint">Requires node protocol 2.</p>
@@ -184,54 +190,61 @@
         <details class="section" open>
           <summary>LED</summary>
           <div class="section-body">
-            <div class="led-fields">
-              <div class="field"><label for="color">Color</label><input id="color" type="color" value="#3db9c9"></div>
-              <div class="field"><label for="brightness">Brightness</label><input id="brightness" type="number" min="0" max="32" step="1" value="8" required></div>
-              <div class="field">
-                <label for="led-index">LED</label>
-                <select id="led-index"><option value="-1">All</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+            <div id="led-picker"></div>
+            <div class="field" data-control="led">
+              <label for="led-index">Target LED</label>
+              <span class="select">
+                <select id="led-index"><option value="-1">All LEDs</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+              </span>
+            </div>
+            <div class="field" data-control="led">
+              <label for="brightness">Brightness · 0–32</label>
+              <div class="slider-row">
+                <input id="brightness-slider" type="range" min="0" max="32" step="1" value="8" aria-label="Brightness slider">
+                <input id="brightness" type="number" min="0" max="32" step="1" value="8" required>
               </div>
             </div>
-            <div class="row split">
-              <button type="button" data-action="led">Set color</button>
-              <button type="button" data-action="led-follow">Show mode</button>
+            <div class="row split" data-control="led">
+              <button type="button" id="led-set" class="primary">Set color</button>
+              <button type="button" data-action="led-follow">Show mode indicator</button>
             </div>
-            <p class="hint">A manual color replaces the mode indicator. Brightness 0–32 applies to the whole ring.</p>
+            <div class="switch-row">
+              <span id="led-live-label">Live: apply while editing</span>
+              <button type="button" role="switch" id="led-live" class="switch" aria-checked="false" aria-labelledby="led-live-label"><span class="knob"></span></button>
+            </div>
+            <p class="hint">Choose a color, brightness and LED, then press Set. Turn on Live to apply every change as you make it. A manual color replaces the mode indicator, and brightness applies to the whole ring.</p>
           </div>
         </details>
 
         <details class="section" open>
           <summary>Sound</summary>
           <div class="section-body">
-            <div class="field">
+            <div class="field" data-control="pitch">
               <label for="pitch">Pitch · Hz</label>
-              <div class="sound-row">
+              <div class="slider-row">
                 <input id="pitch-slider" type="range" min="80" max="2000" step="1" value="80" aria-label="Pitch slider, Hz" aria-valuetext="Not read">
                 <input id="pitch" type="number" min="80" max="2000" step="any" placeholder="—">
-                <button type="button" data-action="pitch">Set</button>
               </div>
             </div>
-            <div class="field">
+            <div class="field" data-control="timbre">
               <label for="timbre">Timbre · 0–1</label>
-              <div class="sound-row">
+              <div class="slider-row">
                 <input id="timbre-slider" type="range" min="0" max="1" step="0.01" value="0" aria-label="Timbre slider" aria-valuetext="Not read">
                 <input id="timbre" type="number" min="0" max="1" step="any" placeholder="—">
-                <button type="button" data-action="timbre">Set</button>
               </div>
             </div>
-            <div class="field">
+            <div class="field" data-control="level">
               <label for="level">Volume · %</label>
-              <div class="sound-row">
+              <div class="slider-row">
                 <input id="level-slider" type="range" min="0" max="100" step="1" value="0" aria-label="Volume slider, percent" aria-valuetext="Not read">
                 <input id="level" type="number" min="0" max="100" step="any" placeholder="—">
-                <button type="button" data-action="level">Set</button>
               </div>
             </div>
             <div class="row split">
               <button type="button" data-action="trigger" class="primary">Play local sound</button>
-              <button type="button" data-action="sound-get">Read settings</button>
+              <button type="button" data-action="sound-get">Read from node</button>
             </div>
-            <p class="hint">Start quietly: volume is relative to the digital maximum, not calibrated loudness. Reading settings replaces unsent edits.</p>
+            <p class="hint">Sliders apply as you drag; typed values apply on Enter. Start quietly: volume is relative to the digital maximum, not calibrated loudness. Reading replaces any edit not yet applied.</p>
           </div>
         </details>
       </fieldset>

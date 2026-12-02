@@ -30,12 +30,40 @@ function choose(mac) {
   render();
 }
 
+// Shows a short message in the status bar for a few seconds.
+function notify(text, error = false) {
+  store.notice = { text, error, until: Date.now() + 5000 };
+  render();
+}
+
+// Asks the service to forget recorded data; every open page follows its update.
+async function clear(scope) {
+  try {
+    await post("/api/clear", { scope });
+  } catch (error) {
+    notify(error.message, true);
+  }
+}
+
 const explorer = mountExplorer({ choose });
 const inspector = mountInspector({ post, changed: () => render() });
 const map = mountMap({ choose });
-const telemetry = mountTelemetry({ choose });
-const timeline = mountTimeline();
-const activity = mountActivity();
+const telemetry = mountTelemetry({ choose, clear });
+const timeline = mountTimeline({ clear });
+const activity = mountActivity({ clear });
+
+function renderConnect() {
+  const { network } = store.state;
+  const select = $("network");
+  const connectedHere = Boolean(select.value) && Boolean(network) && select.value === `${network.name}|${network.address}`;
+  const button = $("connect");
+  button.textContent = store.connecting ? "Connecting…" : connectedHere ? "Connected" : "Connect";
+  button.disabled = store.connecting || connectedHere;
+  button.classList.toggle("primary", !connectedHere);
+  button.classList.toggle("connected", connectedHere && !store.connecting);
+  $("connect-note").textContent = store.connectError ?? "";
+  $("connect-note").classList.toggle("error", Boolean(store.connectError));
+}
 
 function renderStatus() {
   const { nodes, network, error } = store.state;
@@ -46,9 +74,10 @@ function renderStatus() {
   $("status-network").textContent = network ? `${network.name} · ${network.address}` : "No network selected";
   $("status-nodes").textContent = `${online} of ${nodes.length} ${nodes.length === 1 ? "node" : "nodes"} online`;
   const notice = $("status-notice");
-  notice.classList.toggle("error", Boolean(error) || !store.connected);
+  const active = store.notice && store.notice.until > Date.now() ? store.notice : null;
+  notice.classList.toggle("error", !store.connected || Boolean(error) || Boolean(active?.error));
   notice.textContent = !store.connected ? "Connection to the service was lost. Reconnecting…"
-    : error ?? (store.selected ? `Selected ${nodeName(store.selected)}` : "");
+    : active?.text ?? error ?? (store.selected ? `Selected ${nodeName(store.selected)}` : "");
 }
 
 function renderView() {
@@ -58,6 +87,7 @@ function renderView() {
 }
 
 function render() {
+  renderConnect();
   explorer.render();
   inspector.render();
   renderStatus();
@@ -116,16 +146,22 @@ function renderInterfaces() {
   else if (store.state.network) select.value = `${store.state.network.name}|${store.state.network.address}`;
 }
 
+$("network").addEventListener("change", () => {
+  store.connectError = null;
+  render();
+});
+
 $("connect").addEventListener("click", async () => {
-  const [name, address] = $("network").value.split("|");
+  const value = $("network").value;
+  const [name, address] = value.split("|");
   if (!name || !address) {
-    $("status-notice").textContent = "Choose a network interface first.";
-    $("status-notice").classList.add("error");
+    store.connectError = "Choose a network interface first.";
+    render();
     return;
   }
-  $("connect").disabled = true;
-  $("status-notice").classList.remove("error");
-  $("status-notice").textContent = "Connecting to the selected network…";
+  store.connecting = true;
+  store.connectError = null;
+  render();
   const { network } = store.state;
   const changedNetwork = !network || network.name !== name || network.address !== address;
   try {
@@ -134,13 +170,13 @@ $("connect").addEventListener("click", async () => {
       store.selected = null;
       store.interactions = [];
     }
-    $("status-notice").textContent = "Discovering nodes on the selected network…";
-    render();
+    // Reflect the connection now; the service's next update repeats it.
+    store.state = { ...store.state, network: store.state.interfaces.find((entry) => entry.name === name && entry.address === address) ?? store.state.network };
   } catch (error) {
-    $("status-notice").textContent = error.message;
-    $("status-notice").classList.add("error");
+    store.connectError = error.message;
   } finally {
-    $("connect").disabled = false;
+    store.connecting = false;
+    render();
   }
 });
 

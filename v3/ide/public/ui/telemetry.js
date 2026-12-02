@@ -9,10 +9,11 @@ const CHARTS = [
   { id: "chart-temp", readout: "read-temp", label: "Chip temperature", unit: "°C", minSpan: 4, digits: 1, series: "temp", scale: 1, current: (node) => node.health?.temperature }
 ];
 
-export function mountTelemetry({ choose }) {
+export function mountTelemetry({ choose, clear }) {
   const legend = $("chart-legend");
   const buttons = new Map();
   $("chart-window").addEventListener("change", render);
+  $("clear-telemetry").addEventListener("click", () => clear("telemetry"));
   window.addEventListener("resize", () => { if (!$("view-telemetry").hidden) render(); });
 
   function renderLegend() {

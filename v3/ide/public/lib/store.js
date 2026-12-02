@@ -4,6 +4,10 @@ export const store = {
   interactions: [],
   selected: null,
   connected: false,
+  connecting: false,
+  connectError: null,
+  // A short message for the status bar: { text, error, until }.
+  notice: null,
   labels: {}
 };
 
