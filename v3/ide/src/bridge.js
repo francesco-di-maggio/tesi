@@ -278,10 +278,35 @@ export class Bridge extends EventEmitter {
     const result = node.queue.then(run, run);
     node.queue = result.then(() => undefined, () => undefined);
     try {
-      return await result;
+      await result;
+      // The node acknowledged a state change; show it now instead of at the next status report.
+      if ((name === "mute" || name === "mode") && revision === node.revision) {
+        if (name === "mute") node.muted = value ? 1 : 0;
+        else node.mode = value;
+        this.update();
+      }
     } finally {
       node.queued--;
     }
+  }
+
+  // Empties what the IDE has recorded: the activity log, the telemetry history, or the interaction
+  // timeline together with the observed links.
+  clear(scope) {
+    if (scope === "activity") {
+      this.events.length = 0;
+    } else if (scope === "telemetry") {
+      for (const node of this.nodes.values()) {
+        for (const series of Object.values(node.history)) series.length = 0;
+      }
+    } else if (scope === "interaction") {
+      this.interactions.length = 0;
+      this.links.clear();
+      this.emit("interactions", this.interactions);
+    } else {
+      throw new Error("Unknown scope to clear");
+    }
+    this.update();
   }
 
   receive(data, remote) {

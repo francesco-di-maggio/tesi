@@ -49,6 +49,11 @@ bridge.on("interaction", (interaction) => {
   const message = `event: interaction\ndata: ${JSON.stringify(interaction)}\n\n`;
   for (const client of clients) client.write(message);
 });
+// Replaces the interaction list on every page, used when it is cleared.
+bridge.on("interactions", (interactions) => {
+  const message = `event: interactions\ndata: ${JSON.stringify(interactions)}\n\n`;
+  for (const client of clients) client.write(message);
+});
 
 function json(response, status, body) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
@@ -127,7 +132,8 @@ const server = http.createServer(async (request, response) => {
       await bridge.command(input.mac, input.command, input.value);
       bridge.log(`${input.mac}: ${input.command} accepted`, { kind: "command", mac: input.mac });
       let warning;
-      if (["pitch", "timbre", "level"].includes(input.command)) {
+      // Live edits send refresh: false for intermediate values and ask for it once, with the last one.
+      if (["pitch", "timbre", "level"].includes(input.command) && input.refresh !== false) {
         try {
           await bridge.command(input.mac, "sound-get");
         } catch (error) {
@@ -136,6 +142,15 @@ const server = http.createServer(async (request, response) => {
         }
       }
       json(response, 200, { ok: true, ...(warning && { warning }) });
+    } catch (error) {
+      json(response, 400, { error: error.message });
+    }
+    return;
+  }
+  if (request.method === "POST" && pathname === "/api/clear") {
+    try {
+      bridge.clear((await body(request)).scope);
+      json(response, 200, { ok: true });
     } catch (error) {
       json(response, 400, { error: error.message });
     }

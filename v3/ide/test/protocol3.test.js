@@ -1,58 +1,18 @@
 import assert from "node:assert/strict";
-import dgram from "node:dgram";
 import test from "node:test";
 import { Bridge } from "../src/bridge.js";
-import { decode, encode } from "../src/protocol.js";
+import { encode } from "../src/protocol.js";
+import { colors, f, i, mac, other, s, startFakeNode, waitFor } from "./helpers/fake-node.js";
 
-const mac = "AA:BB:CC:DD:EE:01";
-const other = "AA:BB:CC:DD:EE:02";
-const i = (value) => ({ type: "integer", value });
-const f = (value) => ({ type: "float", value });
-const s = (value) => ({ type: "string", value });
-const colors = `ffffff${"000000".repeat(6)}`;
 const from = { address: "127.0.0.1" };
 
-async function waitFor(predicate, timeout = 3000) {
-  const end = Date.now() + timeout;
-  while (Date.now() < end) {
-    if (predicate()) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("Timed out waiting for expected state");
-}
-
-// One simulated board that reports two node MACs so link tracking can be tested.
 async function connect(t, protocol) {
-  const board = dgram.createSocket("udp4");
-  await new Promise((resolve) => board.bind(0, "127.0.0.1", resolve));
-  const bridge = new Bridge({ nodePort: board.address().port, replyPort: 0 });
+  const board = await startFakeNode({ protocol });
+  const bridge = new Bridge({ nodePort: board.port, replyPort: 0 });
   t.after(() => { bridge.close(); board.close(); });
-  const requests = [];
-  board.on("message", (data, remote) => {
-    const packet = decode(data);
-    const values = packet.args.map((arg) => arg.value);
-    requests.push(packet.address);
-    const send = (address, args) => board.send(encode(address, args), remote.port, remote.address);
-    if (packet.address === "/tesi/v3/discover") {
-      for (const id of [mac, other]) {
-        send("/tesi/v3/status", [s(id), s("127.0.0.1"), s("test"), i(protocol), i(-55), i(0), i(0), i(10)]);
-      }
-      return;
-    }
-    if (packet.address === "/tesi/v3/ping") {
-      send("/tesi/v3/pong", [s(mac), i(values[1])]);
-      return;
-    }
-    send("/tesi/v3/ack", [s(values[0]), i(values[2]), i(0)]);
-    if (packet.address === "/tesi/v3/sound/get") send("/tesi/v3/sound", [s(values[0]), i(values[2]), f(440), f(0.5), f(0.2)]);
-    if (packet.address === "/tesi/v3/led/get") send("/tesi/v3/led", [s(values[0]), i(0), i(8), s(colors)]);
-    if (packet.address === "/tesi/v3/health/get") {
-      send("/tesi/v3/health", [s(values[0]), i(214536), i(180204), i(6), f(41.5)]);
-    }
-  });
   await bridge.connect({ name: "test", address: "127.0.0.1", broadcast: "127.0.0.1" });
   await waitFor(() => bridge.snapshot().nodes.length === 2);
-  return { bridge, requests };
+  return { bridge, requests: board.requests, board };
 }
 
 const node = (bridge, id) => bridge.snapshot().nodes.find((entry) => entry.mac === id);
@@ -131,4 +91,38 @@ test("older nodes are never sent protocol 3 commands", async (t) => {
   await new Promise((resolve) => setTimeout(resolve, 700));
   assert.equal(requests.some((address) => address === "/tesi/v3/led/get" || address === "/tesi/v3/health/get"), false);
   assert.equal(node(bridge, mac).led, null);
+});
+
+test("mute and mode show as soon as the node acknowledges them", async (t) => {
+  const { bridge } = await connect(t, 3);
+  assert.equal(node(bridge, mac).muted, 0);
+  await bridge.command(mac, "mute", 1);
+  assert.equal(node(bridge, mac).muted, 1);
+  await bridge.command(mac, "mute", 0);
+  assert.equal(node(bridge, mac).muted, 0);
+  await bridge.command(mac, "mode", 2);
+  assert.equal(node(bridge, mac).mode, 2);
+  assert.equal(node(bridge, other).mode, 0);
+});
+
+test("clear empties the activity log, the telemetry history, or the interactions and links", async (t) => {
+  const { bridge } = await connect(t, 3);
+  await waitFor(() => node(bridge, mac).health && node(bridge, mac).history.rssi.length);
+  bridge.receive(encode("/tesi/v3/play", [s(mac), f(660), i(1), i(0)]), from);
+  bridge.receive(encode("/tesi/v3/peer", [s(mac), s(other)]), from);
+  assert.ok(bridge.snapshot().events.length > 0 && bridge.interactions.length === 2 && bridge.snapshot().links.length === 1);
+
+  bridge.clear("activity");
+  assert.equal(bridge.snapshot().events.length, 0);
+  assert.equal(bridge.interactions.length, 2);
+
+  bridge.clear("telemetry");
+  assert.ok(Object.values(node(bridge, mac).history).every((series) => series.length === 0));
+  assert.equal(bridge.interactions.length, 2);
+
+  const announced = [];
+  bridge.on("interactions", (list) => announced.push(list.length));
+  bridge.clear("interaction");
+  assert.deepEqual([bridge.interactions.length, bridge.snapshot().links.length, announced], [0, 0, [0]]);
+  assert.throws(() => bridge.clear("everything"), /Unknown scope/);
 });
