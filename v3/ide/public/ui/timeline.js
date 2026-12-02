@@ -1,10 +1,9 @@
 import { store } from "../lib/store.js";
 import { findCauses } from "../lib/interaction.js";
 import { $, colorFor, formatTime, h, nodeName } from "../lib/util.js";
+import { canvasColors } from "./theme.js";
 
-const GRID = "#252a31";
-const TEXT = "#8e96a3";
-const CONNECTOR = "rgba(142, 150, 163, 0.75)";
+let GRID, TEXT, CONNECTOR, STRONG;
 const PLOT = { left: 108, right: 20, top: 14, bottom: 28 };
 const HIT_RADIUS = 11;
 
@@ -43,6 +42,7 @@ export function mountTimeline({ clear }) {
     const area = size();
     if (!area) return;
     const { context, width, height } = area;
+    ({ grid: GRID, text: TEXT, connector: CONNECTOR, strong: STRONG } = canvasColors());
     const nodes = [...store.state.nodes].sort((a, b) => a.mac.localeCompare(b.mac));
     const windowMs = Number($("timeline-window").value);
     const now = Date.now();
@@ -89,7 +89,7 @@ export function mountTimeline({ clear }) {
       context.stroke();
       context.fillStyle = colorFor(node.mac);
       context.fillRect(14, top + laneHeight / 2 - 5, 3, 10);
-      context.fillStyle = "#d5d9e0";
+      context.fillStyle = STRONG;
       context.textAlign = "left";
       context.fillText(nodeName(node.mac), 24, top + laneHeight / 2 + 4);
     });

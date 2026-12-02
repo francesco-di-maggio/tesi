@@ -1,8 +1,7 @@
 import { inWindow, niceTicks, splitSegments, valueRange } from "../lib/series.js";
+import { canvasColors } from "./theme.js";
 
-const GRID = "#252a31";
-const TEXT = "#8e96a3";
-const TIMEOUT = "#ef6b6b";
+let GRID, TEXT, TIMEOUT;
 
 // Draws one line per series over a sliding time window. Each series is
 // { color, selected, points: [[time, value|null], ...] }; a null value marks a timeout.
@@ -19,6 +18,7 @@ export function drawChart(canvas, series, { windowMs, minSpan, maxGapMs, now = D
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, width, height);
   context.font = "11px ui-monospace, Menlo, Consolas, monospace";
+  ({ grid: GRID, text: TEXT, bad: TIMEOUT } = canvasColors());
 
   const plot = { left: 46, right: 10, top: 10, bottom: 22 };
   const plotWidth = width - plot.left - plot.right;

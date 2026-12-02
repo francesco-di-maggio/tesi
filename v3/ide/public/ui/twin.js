@@ -65,6 +65,7 @@ export function mountTwin(root) {
       const color = led?.colors[index];
       const lit = color && color !== "000000";
       entry.led.style.fill = lit ? `#${color}` : "";
+      entry.led.classList.toggle("lit", Boolean(lit));
       const level = led ? Math.max(0.35, led.brightness / 32) : 0;
       entry.led.setAttribute("opacity", lit ? String(0.45 + 0.55 * level) : "1");
       entry.glow.style.fill = lit ? `#${color}` : "";
