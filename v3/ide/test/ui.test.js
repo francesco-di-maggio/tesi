@@ -177,5 +177,82 @@ test("workbench: connect, live edits, clear and keyboard use, against a simulate
     assert.deepEqual(unnamed, []);
   });
 
+  await t.test("the command palette finds and runs commands, and shortcuts switch views", async () => {
+    await page.click("#tab-map");
+    await page.keyboard.press("Control+k");
+    assert.equal(await page.evaluate(() => document.querySelector("#palette").open), true);
+    await page.keyboard.type("telemetry");
+    assert.equal(await page.textContent(".palette-item[aria-selected='true'] .palette-title"), "Go to Telemetry");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.getAttribute("#tab-telemetry", "aria-selected"), "true");
+    assert.equal(await page.evaluate(() => document.querySelector("#palette").open), false);
+
+    // The mute switch was turned on above, so the palette offers the opposite action.
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("unmute");
+    await page.keyboard.press("Enter");
+    await waitFor(() => node.commands.filter((command) => command.address === "/tesi/v3/mute/set").at(-1)?.values[3] === 0);
+
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("zzzz");
+    assert.equal(await page.isVisible("#palette-empty"), true);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => document.querySelector("#palette").open), false);
+
+    await page.keyboard.press("3");
+    assert.equal(await page.getAttribute("#tab-interaction", "aria-selected"), "true");
+    await page.keyboard.press("1");
+    assert.equal(await page.getAttribute("#tab-map", "aria-selected"), "true");
+    await page.keyboard.press("?");
+    assert.equal(await page.evaluate(() => document.querySelector("#help").open), true);
+    await page.keyboard.press("Escape");
+    await page.focus("#mode");
+    await page.keyboard.press("2");
+    assert.equal(await page.getAttribute("#tab-map", "aria-selected"), "true", "typing in a field does not switch views");
+  });
+
+  await t.test("the theme toggle switches and is remembered", async () => {
+    const before = await page.getAttribute("html", "data-theme");
+    await page.click("#theme-toggle");
+    const after = await page.getAttribute("html", "data-theme");
+    assert.notEqual(after, before);
+    assert.equal(await page.getAttribute("#theme-toggle", "aria-label"), `Switch to ${before} theme`);
+    const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+    assert.equal(await background(), after === "dark" ? "rgb(11, 11, 12)" : "rgb(242, 242, 240)");
+    await page.reload();
+    assert.equal(await page.getAttribute("html", "data-theme"), after);
+  });
+
+  await t.test("panes resize from the keyboard and the pointer, persist, and reset", async () => {
+    const width = () => page.evaluate(() => document.querySelector("#inspector").getBoundingClientRect().width);
+    const start = await width();
+    await page.focus("#split-inspector");
+    await page.keyboard.press("Shift+ArrowLeft");
+    assert.equal(await width(), start + 64);
+    assert.equal(await page.getAttribute("#split-inspector", "aria-valuenow"), String(start + 64));
+
+    const handle = await page.locator("#split-inspector").boundingBox();
+    await page.mouse.move(handle.x + 4, handle.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 4 + 40, handle.y + 200, { steps: 4 });
+    await page.mouse.up();
+    assert.equal(await width(), start + 64 - 40);
+
+    await page.reload();
+    await page.waitForSelector("#split-inspector");
+    assert.equal(await width(), start + 24, "the size is restored after a reload");
+
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("reset pane");
+    await page.keyboard.press("Enter");
+    assert.equal(await width(), start);
+
+    await page.focus("#split-inspector");
+    await page.keyboard.press("End");
+    assert.ok(await width() <= 560, "the inspector stops at its largest size");
+    await page.keyboard.press("Enter");
+    assert.equal(await width(), start, "Enter restores the default size");
+  });
+
   assert.deepEqual(errors, []);
 });

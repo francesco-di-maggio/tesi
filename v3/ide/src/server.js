@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { Bridge } from "./bridge.js";
 import { interfaces } from "./network.js";
 
+const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+
 const port = Number(process.env.PORT ?? 8765);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("PORT must be between 1024 and 65535");
 
@@ -29,7 +31,7 @@ const clients = new Set();
 let connecting = false;
 
 function state() {
-  return { ...bridge.snapshot(), interfaces: interfaces() };
+  return { ...bridge.snapshot(), interfaces: interfaces(), version };
 }
 
 const PUBLISH_INTERVAL_MS = 200;

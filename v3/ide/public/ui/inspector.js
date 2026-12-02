@@ -265,37 +265,44 @@ export function mountInspector({ post, changed }) {
   });
 
   // One-shot actions stay buttons: they do something once rather than set a value.
-  document.querySelectorAll("[data-action]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const action = button.dataset.action;
-      const mac = store.selected;
-      if (!mac) return;
+  async function run(action) {
+    const mac = store.selected;
+    if (!mac || !ACTIONS[action]) return;
+    const buttons = [...document.querySelectorAll(`[data-action="${action}"]`)];
+    for (const button of buttons) {
       button.dataset.pending = "true";
       button.disabled = true;
-      result(`${ACTIONS[action]}…`);
-      try {
-        await post("/api/command", { mac, command: action });
-        if (action === "sound-get") {
-          holdUntil.clear();
-          soundKey = "";
-        }
-        if (store.selected === mac) {
-          result(`${ACTIONS[action]}: accepted by ${nodeName(mac)}.`);
-          render();
-        }
-      } catch (error) {
-        if (store.selected === mac) result(`${ACTIONS[action]}: ${error.message}`, true);
-      } finally {
+    }
+    result(`${ACTIONS[action]}…`);
+    try {
+      await post("/api/command", { mac, command: action });
+      if (action === "sound-get") {
+        holdUntil.clear();
+        soundKey = "";
+      }
+      if (store.selected === mac) {
+        result(`${ACTIONS[action]}: accepted by ${nodeName(mac)}.`);
+        render();
+      }
+    } catch (error) {
+      if (store.selected === mac) result(`${ACTIONS[action]}: ${error.message}`, true);
+    } finally {
+      const current = nodeByMac(store.selected);
+      for (const button of buttons) {
         delete button.dataset.pending;
-        const current = nodeByMac(store.selected);
         button.disabled = action === "peer-trigger" && (!current || current.protocol < 2);
       }
-    });
+    }
+  }
+
+  document.querySelectorAll("[data-action]").forEach((button) => {
+    button.addEventListener("click", () => run(button.dataset.action));
   });
 
   return {
     render,
     reset,
+    run,
     react(event) {
       if (event.mac !== store.selected) return;
       if (event.kind === "button") twin.pressKey(event.button);

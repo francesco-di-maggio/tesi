@@ -1,10 +1,13 @@
-import { loadJson, saveJson, store } from "./lib/store.js";
-import { $, h, nodeName } from "./lib/util.js";
+import { loadJson, nodeByMac, saveJson, store } from "./lib/store.js";
+import { $, MODES, h, nodeName } from "./lib/util.js";
 import { mountActivity } from "./ui/activity.js";
 import { mountExplorer } from "./ui/explorer.js";
 import { mountInspector } from "./ui/inspector.js";
 import { mountMap } from "./ui/map.js";
+import { modKey, mountDialog, mountPalette } from "./ui/palette.js";
+import { mountSplitters } from "./ui/splitters.js";
 import { mountTelemetry } from "./ui/telemetry.js";
+import { currentTheme, toggleTheme } from "./ui/theme.js";
 import { mountTimeline } from "./ui/timeline.js";
 
 const INTERACTION_LIMIT = 300;
@@ -73,6 +76,7 @@ function renderStatus() {
     document.createTextNode(store.connected ? "Service connected" : "Service disconnected"));
   $("status-network").textContent = network ? `${network.name} · ${network.address}` : "No network selected";
   $("status-nodes").textContent = `${online} of ${nodes.length} ${nodes.length === 1 ? "node" : "nodes"} online`;
+  $("status-version").textContent = store.state.version ? `v${store.state.version}` : "";
   const notice = $("status-notice");
   const active = store.notice && store.notice.until > Date.now() ? store.notice : null;
   notice.classList.toggle("error", !store.connected || Boolean(error) || Boolean(active?.error));
@@ -131,6 +135,80 @@ for (const tab of document.querySelectorAll(".tabs [role=tab]")) {
     showView(VIEWS[(next + VIEWS.length) % VIEWS.length], true);
   });
 }
+
+function renderTheme() {
+  const next = currentTheme() === "light" ? "dark" : "light";
+  $("theme-toggle").setAttribute("aria-label", `Switch to ${next} theme`);
+}
+
+function switchTheme() {
+  toggleTheme();
+  renderTheme();
+  render();
+}
+$("theme-toggle").addEventListener("click", switchTheme);
+renderTheme();
+
+const splitters = mountSplitters({ changed: scheduleRender });
+const help = mountDialog("help", "help-close");
+$("help-open").addEventListener("click", help.open);
+$("palette-key").textContent = `${modKey} K`;
+document.querySelectorAll(".mod-key").forEach((key) => { key.textContent = modKey; });
+
+// Every command the palette offers. Node commands appear while a node is selected.
+function commands() {
+  const node = nodeByMac(store.selected);
+  const list = [
+    ...VIEWS.map((view, index) => ({ title: `Go to ${view[0].toUpperCase()}${view.slice(1)}`, group: "View", shortcut: String(index + 1), run: () => showView(view) })),
+    { title: `Switch to ${currentTheme() === "light" ? "dark" : "light"} theme`, group: "Appearance", keywords: ["light", "dark", "colour"], run: switchTheme },
+    { title: "Reset pane sizes", group: "Layout", keywords: ["splitter", "resize"], run: () => splitters.resetAll() },
+    { title: "Collapse or expand the activity panel", group: "Layout", run: () => $("panel-toggle").click() },
+    { title: "Clear the activity log", group: "Data", run: () => $("clear-activity").click() },
+    { title: "Clear the telemetry history", group: "Data", run: () => clear("telemetry") },
+    { title: "Clear the interaction history", group: "Data", run: () => clear("interaction") },
+    { title: "Show keyboard shortcuts", group: "Help", shortcut: "?", run: help.open }
+  ];
+  if (!$("connect").disabled) list.unshift({ title: "Connect to the selected network", group: "Network", run: () => $("connect").click() });
+  for (const entry of store.state.nodes) {
+    list.push({ title: `Select ${nodeName(entry.mac)}`, group: "Node", keywords: [entry.mac, entry.ip ?? ""], run: () => choose(entry.mac) });
+  }
+  if (node) {
+    const name = nodeName(node.mac);
+    list.push(
+      { title: `Play a sound on ${name}`, group: name, keywords: ["trigger", "tone"], run: () => inspector.run("trigger") },
+      { title: `Read the sound settings from ${name}`, group: name, run: () => inspector.run("sound-get") },
+      { title: `Show ${name}'s mode on its LEDs`, group: name, keywords: ["led", "indicator"], run: () => inspector.run("led-follow") },
+      { title: node.muted ? `Unmute ${name}` : `Mute ${name}`, group: name, keywords: ["silence"], run: () => $("mute").click() },
+      ...MODES.map((mode, index) => ({
+        title: `Set ${name} to ${mode}`, group: name, keywords: ["mode"],
+        run: () => { $("mode").value = String(index); $("mode").dispatchEvent(new Event("change", { bubbles: true })); }
+      }))
+    );
+    if (node.protocol >= 2) list.push({ title: `Send a peer event from ${name}`, group: name, keywords: ["trigger"], run: () => inspector.run("peer-trigger") });
+  }
+  return list;
+}
+
+const palette = mountPalette({ commands });
+$("palette-open").addEventListener("click", palette.open);
+
+document.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    if ($("palette").open) palette.close();
+    else palette.open();
+    return;
+  }
+  if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return;
+  const target = event.target;
+  if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName))) return;
+  if (event.key === "?") {
+    event.preventDefault();
+    help.open();
+  } else if (["1", "2", "3"].includes(event.key)) {
+    showView(VIEWS[Number(event.key) - 1]);
+  }
+});
 
 function renderInterfaces() {
   const key = JSON.stringify(store.state.interfaces);

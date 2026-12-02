@@ -26,9 +26,12 @@ already in use.
 
 ## Workbench
 
+The title bar carries the TESI mark with the part name, the views as tabs, the
+network chooser, the command palette, the theme toggle and the shortcut list.
+
 - **Explorer** (left) lists the discovered nodes with status, signal and
   address, and the network in use. Select a node to inspect and control it.
-- **Views** (tabs, centre):
+- **Views** (tabs in the title bar):
   - **Map** is a manually arranged layout. Drag nodes or use arrow keys;
     positions and labels are stored in this browser, not on the boards, and
     Reset layout clears them. Arrows show peer events the nodes have reported
@@ -47,10 +50,34 @@ already in use.
   overview, relationship mode and mute, LED color, sound, health and a local
   label.
 - **Activity** (bottom) lists button presses, tones, peer events, command
-  results and system notices, with filters.
+  results and system notices, with filters and a Clear button.
 
-Arrow keys, Home and End switch between tabs; Up and Down move through the
-explorer.
+Drag the dividers between the panes, or focus one and use the arrow keys
+(Shift for larger steps, Home and End for the limits). Double-click or press
+Enter to restore the default size. Sizes and the chosen view are stored in this
+browser.
+
+### Commands and shortcuts
+
+Press Ctrl K (⌘ K on a Mac) to open the command palette. It lists every action:
+switch view, change theme, clear data, reset pane sizes, select a node, and for
+the selected node play a sound, mute, set the mode, or send a peer event.
+Type to filter and press Enter to run.
+
+| Key | Action |
+|---|---|
+| Ctrl K or ⌘ K | Command palette |
+| 1, 2, 3 | Map, Telemetry, Interaction |
+| ? | Shortcut list |
+| Arrow keys, Home, End | Move between tabs, or through the explorer |
+| Esc | Close a dialog |
+
+### Look
+
+The IDE follows the TESI family style: the tokens in `public/tokens.css` are a
+copy of `style/v1/tokens.css`, so it runs without internet. Orange marks only
+what is on: the connected, current or live item. Light and dark themes follow
+the system and can be switched with the title bar button.
 
 ## What the readings mean
 
@@ -70,14 +97,19 @@ it. Microphone and battery readings and recording are not implemented, and
 button releases are not reported.
 
 Acknowledgements indicate acceptance, not confirmed sound output. Pitch,
-timbre and volume can be adjusted with sliders or number fields; click Set to
-send a value. Volume is 0–100% of the firmware's digital maximum, not measured
-loudness or sound pressure. Read settings replaces unsent sound edits. If a
-setting is accepted but its refresh fails, the IDE reports the uncertainty and
-retains the edit. Show mode restores the LED mode indicator after setting a
-manual color. Trigger peer event plays locally and sends a peer event, like
-Key1; it requires node protocol 2, and an acknowledgement does not confirm peer
-reception or sound.
+timbre and volume apply as you move a slider, and a typed number applies on
+Enter. Sliders send at most one request at a time and the last value always
+goes through. Mode and mute apply at once. Volume is 0–100% of the firmware's
+digital maximum, not measured loudness or sound pressure. Read from node
+replaces unsent sound edits. If a setting is accepted but its refresh fails,
+the IDE reports the uncertainty and retains the edit.
+
+The LED section is staged: choose a color on the wheel (or type a hex or RGB
+value, or use a preset), a target LED and a brightness, then click Set color.
+Turn on Live to apply every change as you make it. Show mode indicator
+restores the LED mode indicator after setting a manual color. Trigger peer
+event plays locally and sends a peer event, like Key1. It requires node
+protocol 2, and an acknowledgement does not confirm peer reception or sound.
 
 The IDE listens for OSC replies on UDP port 42104; it can run alongside the
 Max/Pd monitor (42102) and Max controls (42103). See the
@@ -99,10 +131,13 @@ unexplained. Opening the IDE does not restart or reflash a board.
 ## Develop
 
 The page is plain ES modules with no build step. `public/lib` holds the logic
-that does not touch the DOM and is unit tested; `public/ui` holds one module per
+that does not touch the DOM and is unit tested. `public/ui` holds one module per
 view. The service serves every file under `public/` at its path and reads it on
-each request, so a reload picks up frontend edits; restart the service after
+each request, so a reload picks up frontend edits. Restart the service after
 changing `src/` or adding a file.
+
+`public/tokens.css` is copied unchanged from the `style` repository. Change the
+shared tokens there, then copy the file again.
 
 ## Test
 
@@ -111,5 +146,8 @@ npm test
 ```
 
 The tests simulate OSC nodes and run the shared
-[protocol vectors](../protocol/README.md#conformance-vectors); they do not
-replace listening, LED and physical-button tests on hardware.
+[protocol vectors](../protocol/README.md#conformance-vectors). A browser test
+drives the real page in Chrome against a simulated node. It is skipped when
+Chrome or `playwright-core` is missing, and `CHROME_PATH` points it at another
+install. None of this replaces listening, LED and physical-button tests on
+hardware.
