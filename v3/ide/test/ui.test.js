@@ -113,6 +113,7 @@ test("workbench: connect, live edits, clear and keyboard use, against a simulate
     await page.click("#mute");
     assert.equal(await page.getAttribute("#mute", "aria-checked"), "true");
     await waitFor(() => node.commands.some((command) => command.address === "/tesi/v3/mute/set" && command.values[3] === 1));
+    await page.waitForSelector(".node-row:has-text('muted')");
     await page.selectOption("#mode", "2");
     await waitFor(() => node.commands.some((command) => command.address === "/tesi/v3/mode/set" && command.values[3] === 2));
   });
@@ -206,6 +207,7 @@ test("workbench: connect, live edits, clear and keyboard use, against a simulate
     await page.keyboard.press("?");
     assert.equal(await page.evaluate(() => document.querySelector("#help").open), true);
     await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("#help").open);
     await page.focus("#mode");
     await page.keyboard.press("2");
     assert.equal(await page.getAttribute("#tab-map", "aria-selected"), "true", "typing in a field does not switch views");
